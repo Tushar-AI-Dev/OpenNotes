@@ -1,0 +1,29 @@
+# Build outputs
+build/
+app/build/
+*.apk
+*.aab
+*.dex
+
+# Gradle
+.gradle/
+!gradle/wrapper/gradle-wrapper.jar
+
+# Local configuration & secrets
+local.properties
+*.jks
+*.keystore
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.DS_Store
+
+# Android Studio / profiler
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Kotlin compiler cache/logs
+.kotlin/

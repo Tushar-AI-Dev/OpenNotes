@@ -301,16 +301,16 @@ data class SearchHit(
 
 data class AppSettings(
     val darkMode: Boolean = false,
-    val accentHex: String = "#3B5BDB",
-    val defaultTemplate: PaperTemplate = PaperTemplate.DOT_GRID,
-    val defaultPaperColor: PaperColor = PaperColor.WARM_IVORY,
+    val accentHex: String = "#007AFF",
+    val defaultTemplate: PaperTemplate = PaperTemplate.LINED,
+    val defaultPaperColor: PaperColor = PaperColor.WHITE,
     val defaultStylusOnly: Boolean = false,
-    val toolbarPosition: ToolbarPosition = ToolbarPosition.BOTTOM,
+    val toolbarPosition: ToolbarPosition = ToolbarPosition.TOP,
     val autoShapeSnap: Boolean = true,
     val eraseHighlighterOnly: Boolean = false,
     val showRuler: Boolean = false,
     val showZoomBox: Boolean = false,
-    val gridColumns: Int = 2
+    val gridColumns: Int = 3
 )
 
 data class NotePage(

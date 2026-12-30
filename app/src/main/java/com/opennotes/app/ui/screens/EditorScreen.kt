@@ -12,7 +12,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -80,7 +79,7 @@ import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PanTool
 import androidx.compose.material.icons.rounded.PictureAsPdf
@@ -112,7 +111,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -121,8 +119,6 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -141,7 +137,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -156,13 +152,14 @@ import com.opennotes.app.engine.OcrStudyEngine
 import com.opennotes.app.engine.PdfEngine
 import com.opennotes.app.model.ImageElement
 import com.opennotes.app.model.NotePage
+import com.opennotes.app.model.Notebook
+import com.opennotes.app.model.PageLink
 import com.opennotes.app.model.PaperColor
 import com.opennotes.app.model.PaperTemplate
 import com.opennotes.app.model.PenPreset
 import com.opennotes.app.model.StickerElement
 import com.opennotes.app.model.StickyNote
 import com.opennotes.app.model.Stroke
-import com.opennotes.app.model.TapeElement
 import com.opennotes.app.model.TextElement
 import com.opennotes.app.model.ToolConfig
 import com.opennotes.app.model.ToolType
@@ -181,7 +178,8 @@ import com.opennotes.app.ui.components.HairlineCard
 import com.opennotes.app.ui.components.HairlineWidth
 import com.opennotes.app.ui.components.MinimalIconButton
 import com.opennotes.app.ui.theme.BrandRose
-import com.opennotes.app.ui.theme.BrandTeal
+import com.opennotes.app.ui.theme.EditorBackdropDark
+import com.opennotes.app.ui.theme.EditorBackdropLight
 import com.opennotes.app.ui.theme.parseHexColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -189,13 +187,19 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
-private val InkColorSwatches: List<Long> = listOf(
-    0xFF1C1C1F,
-    0xFF3B5BDB,
-    0xFFBE4B49,
-    0xFF4D7C6B,
-    0xFF6D5CAE,
-    0xFFB45309,
+private val PinnedInkColors: List<Long> = listOf(
+    0xFF0B141C, // Obsidian Ink
+    0xFF007AFF, // Electric Blue
+    0xFFE5484D  // Clean Red
+)
+
+private val ExtendedInkSwatches: List<Long> = listOf(
+    0xFF0B141C,
+    0xFF007AFF,
+    0xFFE5484D,
+    0xFF16A34A,
+    0xFFEA580C,
+    0xFF6366F1,
     0xFFFFFFFF
 )
 
@@ -208,6 +212,10 @@ private const val MAX_UNDO_STACK = 40
 fun EditorScreen(
     notebookId: String,
     initialPageIndex: Int = 0,
+    openTabs: List<Notebook> = emptyList(),
+    onSelectTab: (String) -> Unit = {},
+    onCloseTab: (String) -> Unit = {},
+    onAddTabNotebook: (String) -> Unit = {},
     repository: NoteRepository,
     pdfEngine: PdfEngine,
     exportEngine: ExportEngine,
@@ -219,6 +227,8 @@ fun EditorScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val editorBackdrop = if (isDark) EditorBackdropDark else EditorBackdropLight
 
     val notebooks by repository.notebooks.collectAsState()
     val settings by repository.settings.collectAsState()
@@ -230,6 +240,8 @@ fun EditorScreen(
         LaunchedEffect(Unit) { onBack() }
         return
     }
+
+    val effectiveTabs = if (openTabs.isNotEmpty()) openTabs else listOf(notebook)
 
     var currentPageIndex by rememberSaveable(notebookId) {
         mutableIntStateOf(initialPageIndex.coerceIn(0, (notebook.pages.size - 1).coerceAtLeast(0)))
@@ -244,6 +256,7 @@ fun EditorScreen(
     var toolConfig by remember(notebookId) {
         mutableStateOf(
             ToolConfig(
+                colorArgb = if (isDark) 0xFFF4F5F5 else 0xFF0B141C,
                 stylusOnly = settings.defaultStylusOnly,
                 autoShapeSnap = settings.autoShapeSnap,
                 eraseHighlighterOnly = settings.eraseHighlighterOnly
@@ -260,6 +273,7 @@ fun EditorScreen(
     var focusMode by rememberSaveable { mutableStateOf(false) }
     var toolbarCollapsed by rememberSaveable { mutableStateOf(false) }
     var showToolOptions by rememberSaveable { mutableStateOf(false) }
+    var showAddTabMenu by remember { mutableStateOf(false) }
     var splitNotebookId by rememberSaveable { mutableStateOf<String?>(null) }
     var splitPageIndex by rememberSaveable { mutableIntStateOf(0) }
     var showSplitPicker by remember { mutableStateOf(false) }
@@ -270,7 +284,7 @@ fun EditorScreen(
         mutableStateOf<Rect?>(if (settings.showZoomBox) Rect(80f, 120f, 640f, 340f) else null)
     }
 
-    // Study Timer state (persisted while editing)
+    // Study Timer state
     var timerMode by remember { mutableStateOf(StudyTimerMode.POMODORO) }
     var timerCustomMinutes by remember { mutableIntStateOf(45) }
     var timerSeconds by remember { mutableIntStateOf(25 * 60) }
@@ -354,8 +368,9 @@ fun EditorScreen(
         }
     }
 
-    // Sheets & Dialogs
+    // Menus & Sheets
     var moreMenuExpanded by remember { mutableStateOf(false) }
+    var shareMenuExpanded by remember { mutableStateOf(false) }
     var showPagesSheet by remember { mutableStateOf(false) }
     var showAudioSheet by remember { mutableStateOf(false) }
     var showLayersSheet by remember { mutableStateOf(false) }
@@ -448,278 +463,358 @@ fun EditorScreen(
     val canUndo = undoStacks[currentPage.id]?.isNotEmpty() == true
     val canRedo = redoStacks[currentPage.id]?.isNotEmpty() == true
     val allTapesRevealed = currentPage.tapes.isNotEmpty() && currentPage.tapes.all { it.isRevealed }
-
     val activeToolbarPos = settings.toolbarPosition
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = {
-            AnimatedVisibility(visible = !focusMode, enter = fadeIn(), exit = fadeOut()) {
-                Column(
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(editorBackdrop)
+    ) {
+        // ---- Browser-Style Multi-Document Tab Bar (hidden in Focus Mode) ----
+        AnimatedVisibility(visible = !focusMode, enter = fadeIn(), exit = fadeOut()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surface)
+                    .statusBarsPadding()
+            ) {
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.background)
+                        .height(44.dp)
+                        .padding(horizontal = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TopAppBar(
-                        colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = MaterialTheme.colorScheme.background
-                        ),
-                        navigationIcon = {
-                            MinimalIconButton(
-                                icon = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = "Back",
-                                onClick = onBack,
-                                modifier = Modifier.padding(start = 4.dp)
-                            )
-                        },
-                        title = {
-                            Column(
+                    MinimalIconButton(
+                        icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = "Library",
+                        size = 34.dp,
+                        iconSize = 19.dp,
+                        onClick = onBack
+                    )
+
+                    // Scrollable open document tabs
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        effectiveTabs.forEach { tabNb ->
+                            val isActive = tabNb.id == notebook.id
+                            val tabBg = if (isActive) {
+                                MaterialTheme.colorScheme.surfaceVariant
+                            } else {
+                                Color.Transparent
+                            }
+                            Row(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(8.dp))
-                                    .clickable { showRenameDialog = true }
-                                    .padding(horizontal = 4.dp, vertical = 2.dp)
+                                    .background(tabBg)
+                                    .clickable {
+                                        if (isActive) showRenameDialog = true else onSelectTab(tabNb.id)
+                                    }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Text(
-                                    text = notebook.title,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = "${currentPage.template.displayName} • p.${safePageIndex + 1}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1
-                                )
-                            }
-                        },
-                        actions = {
-                            MinimalIconButton(
-                                icon = Icons.AutoMirrored.Rounded.Undo,
-                                contentDescription = "Undo",
-                                enabled = canUndo,
-                                size = 34.dp,
-                                onClick = ::performUndo
-                            )
-                            MinimalIconButton(
-                                icon = Icons.AutoMirrored.Rounded.Redo,
-                                contentDescription = "Redo",
-                                enabled = canRedo,
-                                size = 34.dp,
-                                onClick = ::performRedo
-                            )
-                            MinimalIconButton(
-                                icon = if (currentPage.isBookmarked) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
-                                contentDescription = "Bookmark",
-                                selected = currentPage.isBookmarked,
-                                size = 34.dp,
-                                onClick = { repository.toggleBookmark(notebook.id, safePageIndex) }
-                            )
-                            MinimalIconButton(
-                                icon = Icons.Rounded.ViewColumn,
-                                contentDescription = "Split screen",
-                                selected = splitNotebookId != null,
-                                size = 34.dp,
-                                onClick = {
-                                    if (splitNotebookId != null) {
-                                        splitNotebookId = null
+                                    text = tabNb.title,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Medium,
+                                    color = if (isActive) {
+                                        MaterialTheme.colorScheme.onSurface
                                     } else {
-                                        showSplitPicker = true
-                                    }
-                                }
-                            )
-                            MinimalIconButton(
-                                icon = Icons.Rounded.Fullscreen,
-                                contentDescription = "Focus mode",
-                                size = 34.dp,
-                                onClick = { focusMode = true }
-                            )
-                            Box {
-                                MinimalIconButton(
-                                    icon = Icons.Rounded.MoreVert,
-                                    contentDescription = "More",
-                                    size = 34.dp,
-                                    onClick = { moreMenuExpanded = true }
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.width(if (isActive) 128.dp else 96.dp)
                                 )
-                                DropdownMenu(
-                                    expanded = moreMenuExpanded,
-                                    onDismissRequest = { moreMenuExpanded = false }
-                                ) {
-                                    DropdownMenuItem(
-                                        text = { Text("Pages & Bookmarks") },
-                                        leadingIcon = { Icon(Icons.Rounded.Description, contentDescription = null) },
-                                        onClick = { moreMenuExpanded = false; showPagesSheet = true }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text("Layers (${currentPage.layers.size})") },
-                                        leadingIcon = { Icon(Icons.Rounded.Layers, contentDescription = null) },
-                                        onClick = { moreMenuExpanded = false; showLayersSheet = true }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text("OCR & Study Tools") },
-                                        leadingIcon = { Icon(Icons.Rounded.DocumentScanner, contentDescription = null) },
-                                        onClick = { moreMenuExpanded = false; lassoOcrText = null; showOcrSheet = true }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text("Flashcards") },
-                                        leadingIcon = { Icon(Icons.Rounded.Style, contentDescription = null) },
-                                        onClick = { moreMenuExpanded = false; showFlashcardsSheet = true }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text("Voice Memos") },
-                                        leadingIcon = {
-                                            Icon(
-                                                Icons.Rounded.Mic,
-                                                contentDescription = null,
-                                                tint = if (isRecording) BrandRose else MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        },
-                                        onClick = { moreMenuExpanded = false; showAudioSheet = true }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text("Study Timer") },
-                                        leadingIcon = { Icon(Icons.Rounded.Timer, contentDescription = null) },
-                                        onClick = { moreMenuExpanded = false; showTimerSheet = true }
-                                    )
-                                    HorizontalDivider(thickness = HairlineWidth, color = MaterialTheme.colorScheme.outline)
-                                    DropdownMenuItem(
-                                        text = { Text(if (rulerState == null) "Show Ruler" else "Hide Ruler") },
-                                        leadingIcon = { Icon(Icons.Rounded.Straighten, contentDescription = null) },
-                                        onClick = {
-                                            moreMenuExpanded = false
-                                            rulerState = if (rulerState == null) RulerState() else null
-                                        }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text(if (zoomBoxRect == null) "Show Zoom Box" else "Hide Zoom Box") },
-                                        leadingIcon = { Icon(Icons.Rounded.ZoomIn, contentDescription = null) },
-                                        onClick = {
-                                            moreMenuExpanded = false
-                                            zoomBoxRect = if (zoomBoxRect == null) Rect(80f, 120f, 640f, 340f) else null
-                                        }
-                                    )
-                                    if (currentPage.tapes.isNotEmpty()) {
-                                        DropdownMenuItem(
-                                            text = { Text(if (allTapesRevealed) "Hide All Tape" else "Reveal All Tape") },
-                                            leadingIcon = {
-                                                Icon(
-                                                    if (allTapesRevealed) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                                                    contentDescription = null
-                                                )
-                                            },
-                                            onClick = {
-                                                moreMenuExpanded = false
-                                                repository.setAllTapesRevealed(notebook.id, safePageIndex, !allTapesRevealed)
-                                            }
-                                        )
-                                    }
-                                    HorizontalDivider(thickness = HairlineWidth, color = MaterialTheme.colorScheme.outline)
-                                    DropdownMenuItem(
-                                        text = { Text("Paper Template & Tone") },
-                                        leadingIcon = { Icon(Icons.Rounded.GridOn, contentDescription = null) },
-                                        onClick = { moreMenuExpanded = false; showTemplateDialog = true }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text("Rotate Page 90°") },
-                                        leadingIcon = { Icon(Icons.AutoMirrored.Rounded.RotateRight, contentDescription = null) },
-                                        onClick = { moreMenuExpanded = false; repository.rotatePage(notebook.id, safePageIndex) }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text("Append PDF Pages") },
-                                        leadingIcon = { Icon(Icons.Rounded.PictureAsPdf, contentDescription = null) },
-                                        onClick = { moreMenuExpanded = false; appendPdfLauncher.launch(arrayOf("application/pdf")) }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text("Export PDF") },
-                                        leadingIcon = { Icon(Icons.Rounded.IosShare, contentDescription = null) },
-                                        onClick = {
-                                            moreMenuExpanded = false
-                                            scope.launch {
-                                                isExporting = true
-                                                val file = withContext(Dispatchers.IO) {
-                                                    exportEngine.exportNotebookToPdf(notebook, pdfEngine, fileName = notebook.title)
-                                                }
-                                                isExporting = false
-                                                if (file != null) exportEngine.shareFile(file, "application/pdf", "Share PDF")
-                                                else snackbarHostState.showSnackbar("Export failed.")
-                                            }
-                                        }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text("Export Page PNG") },
-                                        leadingIcon = { Icon(Icons.Rounded.Image, contentDescription = null) },
-                                        onClick = {
-                                            moreMenuExpanded = false
-                                            scope.launch {
-                                                isExporting = true
-                                                val file = withContext(Dispatchers.IO) {
-                                                    exportEngine.exportPageToPng(
-                                                        page = currentPage,
-                                                        pdfBackground = pdfBitmap,
-                                                        fileName = "${notebook.title}_p${safePageIndex + 1}"
-                                                    )
-                                                }
-                                                isExporting = false
-                                                if (file != null) exportEngine.shareFile(file, "image/png", "Share PNG")
-                                                else snackbarHostState.showSnackbar("Export failed.")
-                                            }
-                                        }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text("Export Markdown") },
-                                        leadingIcon = { Icon(Icons.Rounded.Description, contentDescription = null) },
-                                        onClick = {
-                                            moreMenuExpanded = false
-                                            scope.launch {
-                                                isExporting = true
-                                                val file = withContext(Dispatchers.IO) {
-                                                    exportEngine.exportNotebookToMarkdown(notebook)
-                                                }
-                                                isExporting = false
-                                                if (file != null) exportEngine.shareFile(file, "text/markdown", "Share Markdown")
-                                                else snackbarHostState.showSnackbar("Export failed.")
-                                            }
-                                        }
-                                    )
-                                    HorizontalDivider(thickness = HairlineWidth, color = MaterialTheme.colorScheme.outline)
-                                    DropdownMenuItem(
-                                        text = { Text(if (toolConfig.stylusOnly) "Stylus-Only: ON" else "Stylus-Only: OFF") },
-                                        leadingIcon = { Icon(Icons.Rounded.TouchApp, contentDescription = null) },
-                                        onClick = {
-                                            moreMenuExpanded = false
-                                            toolConfig = toolConfig.copy(stylusOnly = !toolConfig.stylusOnly)
-                                        }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text("Settings") },
-                                        leadingIcon = { Icon(Icons.Rounded.Settings, contentDescription = null) },
-                                        onClick = { moreMenuExpanded = false; showSettingsSheet = true }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text("Clear Page", color = MaterialTheme.colorScheme.error) },
-                                        leadingIcon = {
-                                            Icon(Icons.Rounded.DeleteSweep, contentDescription = null, tint = MaterialTheme.colorScheme.error)
-                                        },
-                                        onClick = { moreMenuExpanded = false; showClearConfirm = true }
+                                if (effectiveTabs.size > 1) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Close,
+                                        contentDescription = "Close tab",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier
+                                            .size(14.dp)
+                                            .clip(CircleShape)
+                                            .clickable { onCloseTab(tabNb.id) }
                                     )
                                 }
                             }
-                            Spacer(modifier = Modifier.width(4.dp))
                         }
+
+                        // "+" quick open another notebook tab
+                        Box {
+                            MinimalIconButton(
+                                icon = Icons.Rounded.Add,
+                                contentDescription = "Open another note",
+                                size = 28.dp,
+                                iconSize = 16.dp,
+                                onClick = { showAddTabMenu = true }
+                            )
+                            DropdownMenu(
+                                expanded = showAddTabMenu,
+                                onDismissRequest = { showAddTabMenu = false }
+                            ) {
+                                val closedNotebooks = notebooks.filter { nb ->
+                                    effectiveTabs.none { it.id == nb.id }
+                                }
+                                closedNotebooks.take(8).forEach { nb ->
+                                    DropdownMenuItem(
+                                        text = { Text(nb.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                        leadingIcon = { Icon(Icons.Rounded.Description, contentDescription = null) },
+                                        onClick = {
+                                            showAddTabMenu = false
+                                            onAddTabNotebook(nb.id)
+                                        }
+                                    )
+                                }
+                                if (closedNotebooks.isNotEmpty()) {
+                                    HorizontalDivider(thickness = HairlineWidth, color = MaterialTheme.colorScheme.outline)
+                                }
+                                DropdownMenuItem(
+                                    text = { Text("New Blank Note") },
+                                    leadingIcon = { Icon(Icons.Rounded.Add, contentDescription = null) },
+                                    onClick = {
+                                        showAddTabMenu = false
+                                        val created = repository.createNotebook(
+                                            title = "Untitled Note",
+                                            template = settings.defaultTemplate,
+                                            paperColor = settings.defaultPaperColor
+                                        )
+                                        onAddTabNotebook(created.id)
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    // Compact right actions: Share, Focus, More
+                    Box {
+                        MinimalIconButton(
+                            icon = Icons.Rounded.IosShare,
+                            contentDescription = "Share / Export",
+                            size = 32.dp,
+                            iconSize = 17.dp,
+                            onClick = { shareMenuExpanded = true }
+                        )
+                        DropdownMenu(
+                            expanded = shareMenuExpanded,
+                            onDismissRequest = { shareMenuExpanded = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("Export PDF") },
+                                leadingIcon = { Icon(Icons.Rounded.PictureAsPdf, contentDescription = null) },
+                                onClick = {
+                                    shareMenuExpanded = false
+                                    scope.launch {
+                                        isExporting = true
+                                        val file = withContext(Dispatchers.IO) {
+                                            exportEngine.exportNotebookToPdf(notebook, pdfEngine, fileName = notebook.title)
+                                        }
+                                        isExporting = false
+                                        if (file != null) exportEngine.shareFile(file, "application/pdf", "Share PDF")
+                                        else snackbarHostState.showSnackbar("Export failed.")
+                                    }
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Export Page PNG") },
+                                leadingIcon = { Icon(Icons.Rounded.Image, contentDescription = null) },
+                                onClick = {
+                                    shareMenuExpanded = false
+                                    scope.launch {
+                                        isExporting = true
+                                        val file = withContext(Dispatchers.IO) {
+                                            exportEngine.exportPageToPng(
+                                                page = currentPage,
+                                                pdfBackground = pdfBitmap,
+                                                fileName = "${notebook.title}_p${safePageIndex + 1}"
+                                            )
+                                        }
+                                        isExporting = false
+                                        if (file != null) exportEngine.shareFile(file, "image/png", "Share PNG")
+                                        else snackbarHostState.showSnackbar("Export failed.")
+                                    }
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Export Markdown") },
+                                leadingIcon = { Icon(Icons.Rounded.Description, contentDescription = null) },
+                                onClick = {
+                                    shareMenuExpanded = false
+                                    scope.launch {
+                                        isExporting = true
+                                        val file = withContext(Dispatchers.IO) {
+                                            exportEngine.exportNotebookToMarkdown(notebook)
+                                        }
+                                        isExporting = false
+                                        if (file != null) exportEngine.shareFile(file, "text/markdown", "Share Markdown")
+                                        else snackbarHostState.showSnackbar("Export failed.")
+                                    }
+                                }
+                            )
+                        }
+                    }
+                    MinimalIconButton(
+                        icon = Icons.Rounded.Fullscreen,
+                        contentDescription = "Focus mode",
+                        size = 32.dp,
+                        iconSize = 18.dp,
+                        onClick = { focusMode = true }
                     )
-                    HorizontalDivider(thickness = HairlineWidth, color = MaterialTheme.colorScheme.outlineVariant)
+                    Box {
+                        MinimalIconButton(
+                            icon = Icons.Rounded.MoreHoriz,
+                            contentDescription = "More",
+                            size = 32.dp,
+                            iconSize = 19.dp,
+                            onClick = { moreMenuExpanded = true }
+                        )
+                        DropdownMenu(
+                            expanded = moreMenuExpanded,
+                            onDismissRequest = { moreMenuExpanded = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(if (currentPage.isBookmarked) "Remove Bookmark" else "Bookmark Page") },
+                                leadingIcon = {
+                                    Icon(
+                                        if (currentPage.isBookmarked) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
+                                        contentDescription = null
+                                    )
+                                },
+                                onClick = { moreMenuExpanded = false; repository.toggleBookmark(notebook.id, safePageIndex) }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Pages & Bookmarks") },
+                                leadingIcon = { Icon(Icons.Rounded.Description, contentDescription = null) },
+                                onClick = { moreMenuExpanded = false; showPagesSheet = true }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Layers (${currentPage.layers.size})") },
+                                leadingIcon = { Icon(Icons.Rounded.Layers, contentDescription = null) },
+                                onClick = { moreMenuExpanded = false; showLayersSheet = true }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("OCR & Study Tools") },
+                                leadingIcon = { Icon(Icons.Rounded.DocumentScanner, contentDescription = null) },
+                                onClick = { moreMenuExpanded = false; lassoOcrText = null; showOcrSheet = true }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Flashcards") },
+                                leadingIcon = { Icon(Icons.Rounded.Style, contentDescription = null) },
+                                onClick = { moreMenuExpanded = false; showFlashcardsSheet = true }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Voice Memos") },
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Rounded.Mic,
+                                        contentDescription = null,
+                                        tint = if (isRecording) BrandRose else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                },
+                                onClick = { moreMenuExpanded = false; showAudioSheet = true }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Study Timer") },
+                                leadingIcon = { Icon(Icons.Rounded.Timer, contentDescription = null) },
+                                onClick = { moreMenuExpanded = false; showTimerSheet = true }
+                            )
+                            HorizontalDivider(thickness = HairlineWidth, color = MaterialTheme.colorScheme.outline)
+                            DropdownMenuItem(
+                                text = { Text(if (splitNotebookId != null) "Close Split View" else "Split Screen") },
+                                leadingIcon = { Icon(Icons.Rounded.ViewColumn, contentDescription = null) },
+                                onClick = {
+                                    moreMenuExpanded = false
+                                    if (splitNotebookId != null) splitNotebookId = null else showSplitPicker = true
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(if (rulerState == null) "Show Ruler" else "Hide Ruler") },
+                                leadingIcon = { Icon(Icons.Rounded.Straighten, contentDescription = null) },
+                                onClick = {
+                                    moreMenuExpanded = false
+                                    rulerState = if (rulerState == null) RulerState() else null
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(if (zoomBoxRect == null) "Show Zoom Box" else "Hide Zoom Box") },
+                                leadingIcon = { Icon(Icons.Rounded.ZoomIn, contentDescription = null) },
+                                onClick = {
+                                    moreMenuExpanded = false
+                                    zoomBoxRect = if (zoomBoxRect == null) Rect(80f, 120f, 640f, 340f) else null
+                                }
+                            )
+                            if (currentPage.tapes.isNotEmpty()) {
+                                DropdownMenuItem(
+                                    text = { Text(if (allTapesRevealed) "Hide All Tape" else "Reveal All Tape") },
+                                    leadingIcon = {
+                                        Icon(
+                                            if (allTapesRevealed) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                            contentDescription = null
+                                        )
+                                    },
+                                    onClick = {
+                                        moreMenuExpanded = false
+                                        repository.setAllTapesRevealed(notebook.id, safePageIndex, !allTapesRevealed)
+                                    }
+                                )
+                            }
+                            HorizontalDivider(thickness = HairlineWidth, color = MaterialTheme.colorScheme.outline)
+                            DropdownMenuItem(
+                                text = { Text("Paper Template & Tone") },
+                                leadingIcon = { Icon(Icons.Rounded.GridOn, contentDescription = null) },
+                                onClick = { moreMenuExpanded = false; showTemplateDialog = true }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Rotate Page 90°") },
+                                leadingIcon = { Icon(Icons.AutoMirrored.Rounded.RotateRight, contentDescription = null) },
+                                onClick = { moreMenuExpanded = false; repository.rotatePage(notebook.id, safePageIndex) }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Append PDF Pages") },
+                                leadingIcon = { Icon(Icons.Rounded.PictureAsPdf, contentDescription = null) },
+                                onClick = { moreMenuExpanded = false; appendPdfLauncher.launch(arrayOf("application/pdf")) }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(if (toolConfig.stylusOnly) "Stylus-Only: ON" else "Stylus-Only: OFF") },
+                                leadingIcon = { Icon(Icons.Rounded.TouchApp, contentDescription = null) },
+                                onClick = {
+                                    moreMenuExpanded = false
+                                    toolConfig = toolConfig.copy(stylusOnly = !toolConfig.stylusOnly)
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Settings") },
+                                leadingIcon = { Icon(Icons.Rounded.Settings, contentDescription = null) },
+                                onClick = { moreMenuExpanded = false; showSettingsSheet = true }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Clear Page", color = MaterialTheme.colorScheme.error) },
+                                leadingIcon = {
+                                    Icon(Icons.Rounded.DeleteSweep, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                                },
+                                onClick = { moreMenuExpanded = false; showClearConfirm = true }
+                            )
+                        }
+                    }
                 }
+                HorizontalDivider(thickness = HairlineWidth, color = MaterialTheme.colorScheme.outlineVariant)
             }
         }
-    ) { innerPadding ->
+
+        // ---- Canvas Area ----
         Box(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .weight(1f)
+                .fillMaxWidth()
+                .background(editorBackdrop)
         ) {
-            // Main canvas (or 50/50 split screen)
             if (splitNotebook != null && splitPage != null) {
                 Row(modifier = Modifier.fillMaxSize()) {
                     Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
@@ -735,8 +830,6 @@ fun EditorScreen(
                             notebookId = notebook.id,
                             pageIndex = safePageIndex,
                             repository = repository,
-                            ocrStudyEngine = ocrStudyEngine,
-                            exportEngine = exportEngine,
                             onUndoSnapshot = { pushUndoSnapshot(currentPage) },
                             onUndo = ::performUndo,
                             onRedo = ::performRedo,
@@ -761,28 +854,18 @@ fun EditorScreen(
                                 )
                             },
                             onLinkTap = { x, y -> pendingLinkCoords = x to y },
-                            onLinkActivate = { link ->
-                                handleLinkActivation(context, link, onNavigateToNotebook)
-                            },
+                            onLinkActivate = { link -> handleLinkActivation(context, link, onNavigateToNotebook) },
                             onLassoOcr = { strokes ->
-                                runLassoOcr(
-                                    scope = scope,
-                                    strokes = strokes,
-                                    page = currentPage,
-                                    pdfBitmap = pdfBitmap,
-                                    exportEngine = exportEngine,
-                                    ocrStudyEngine = ocrStudyEngine,
-                                    onResult = { text ->
-                                        lassoOcrText = text
-                                        showOcrSheet = true
-                                    }
-                                )
+                                runLassoOcr(scope, strokes, currentPage, pdfBitmap, exportEngine, ocrStudyEngine) { text ->
+                                    lassoOcrText = text
+                                    showOcrSheet = true
+                                }
                             }
                         )
                     }
                     Box(
                         modifier = Modifier
-                            .width(1.dp)
+                            .width(HairlineWidth)
                             .fillMaxHeight()
                             .background(MaterialTheme.colorScheme.outline)
                     )
@@ -811,22 +894,20 @@ fun EditorScreen(
                         )
                         FloatingPill(
                             modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(10.dp),
-                            contentPadding = 4.dp
+                                .align(Alignment.BottomEnd)
+                                .padding(12.dp),
+                            contentPadding = 3.dp
                         ) {
                             Text(
-                                text = "${splitNotebook.title} (${safeSplitPageIdx + 1}/${splitNotebook.pages.size})",
+                                text = "${safeSplitPageIdx + 1}/${splitNotebook.pages.size}",
                                 style = MaterialTheme.typography.labelSmall,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = 8.dp)
+                                modifier = Modifier.padding(horizontal = 6.dp)
                             )
                             MinimalIconButton(
                                 icon = Icons.AutoMirrored.Rounded.ArrowBack,
                                 contentDescription = "Prev split page",
                                 size = 24.dp,
-                                iconSize = 14.dp,
+                                iconSize = 13.dp,
                                 enabled = safeSplitPageIdx > 0,
                                 onClick = { splitPageIndex = (safeSplitPageIdx - 1).coerceAtLeast(0) }
                             )
@@ -834,7 +915,7 @@ fun EditorScreen(
                                 icon = Icons.AutoMirrored.Rounded.ArrowForward,
                                 contentDescription = "Next split page",
                                 size = 24.dp,
-                                iconSize = 14.dp,
+                                iconSize = 13.dp,
                                 enabled = safeSplitPageIdx < splitNotebook.pages.lastIndex,
                                 onClick = { splitPageIndex = (safeSplitPageIdx + 1).coerceAtMost(splitNotebook.pages.lastIndex) }
                             )
@@ -842,7 +923,7 @@ fun EditorScreen(
                                 icon = Icons.Rounded.Close,
                                 contentDescription = "Close split",
                                 size = 24.dp,
-                                iconSize = 14.dp,
+                                iconSize = 13.dp,
                                 onClick = { splitNotebookId = null }
                             )
                         }
@@ -861,8 +942,6 @@ fun EditorScreen(
                     notebookId = notebook.id,
                     pageIndex = safePageIndex,
                     repository = repository,
-                    ocrStudyEngine = ocrStudyEngine,
-                    exportEngine = exportEngine,
                     onUndoSnapshot = { pushUndoSnapshot(currentPage) },
                     onUndo = ::performUndo,
                     onRedo = ::performRedo,
@@ -887,101 +966,44 @@ fun EditorScreen(
                         )
                     },
                     onLinkTap = { x, y -> pendingLinkCoords = x to y },
-                    onLinkActivate = { link ->
-                        handleLinkActivation(context, link, onNavigateToNotebook)
-                    },
+                    onLinkActivate = { link -> handleLinkActivation(context, link, onNavigateToNotebook) },
                     onLassoOcr = { strokes ->
-                        runLassoOcr(
-                            scope = scope,
-                            strokes = strokes,
-                            page = currentPage,
-                            pdfBitmap = pdfBitmap,
-                            exportEngine = exportEngine,
-                            ocrStudyEngine = ocrStudyEngine,
-                            onResult = { text ->
-                                lassoOcrText = text
-                                showOcrSheet = true
-                            }
-                        )
+                        runLassoOcr(scope, strokes, currentPage, pdfBitmap, exportEngine, ocrStudyEngine) { text ->
+                            lassoOcrText = text
+                            showOcrSheet = true
+                        }
                     }
                 )
             }
 
-            // Unobtrusive floating study timer pill when running
-            if (timerRunning || (timerMode != StudyTimerMode.STOPWATCH && timerSeconds < 25 * 60 && timerSeconds > 0)) {
-                FloatingTimerChip(
-                    label = formatTimerSeconds(timerSeconds),
-                    isRunning = timerRunning,
-                    onClick = { showTimerSheet = true },
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .then(if (focusMode) Modifier.statusBarsPadding() else Modifier)
-                        .padding(12.dp)
-                )
-            }
-
-            // Minimal Focus Mode exit pill
-            if (focusMode) {
-                FloatingPill(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .statusBarsPadding()
-                        .padding(12.dp)
-                ) {
-                    MinimalIconButton(
-                        icon = Icons.Rounded.FullscreenExit,
-                        contentDescription = "Exit focus mode",
-                        size = 32.dp,
-                        iconSize = 18.dp,
-                        onClick = { focusMode = false }
-                    )
-                }
-            }
-
-            // ZoomBoxView docked writing strip
-            zoomBoxRect?.let { zRect ->
-                ZoomBoxView(
-                    page = currentPage,
-                    toolConfig = toolConfig,
-                    pdfBackgroundBitmap = pdfBitmap,
-                    boxRect = zRect,
-                    onBoxRectChange = { zoomBoxRect = it },
-                    onStrokeAdded = { stroke ->
-                        pushUndoSnapshot(currentPage)
-                        repository.addStroke(notebook.id, safePageIndex, stroke)
-                    },
-                    onClose = { zoomBoxRect = null },
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .navigationBarsPadding()
-                        .padding(bottom = if (activeToolbarPos == ToolbarPosition.BOTTOM && !focusMode) 118.dp else 62.dp)
-                        .padding(horizontal = 12.dp)
-                )
-            }
-
-            // Movable / Dockable Floating Tool Pill
+            // Single Clean Liquid Glass Toolbar (hidden in Focus Mode)
             if (!focusMode) {
-                val toolDockAlignment = when (activeToolbarPos) {
+                val align = when (activeToolbarPos) {
                     ToolbarPosition.TOP -> Alignment.TopCenter
                     ToolbarPosition.BOTTOM -> Alignment.BottomCenter
                     ToolbarPosition.LEFT -> Alignment.CenterStart
                     ToolbarPosition.RIGHT -> Alignment.CenterEnd
                 }
-                val isVerticalDock = activeToolbarPos == ToolbarPosition.LEFT || activeToolbarPos == ToolbarPosition.RIGHT
+                val isVertical = activeToolbarPos == ToolbarPosition.LEFT || activeToolbarPos == ToolbarPosition.RIGHT
 
-                FloatingToolDock(
+                LiquidGlassToolbar(
                     toolConfig = toolConfig,
                     penPresets = penPresets,
-                    isVertical = isVerticalDock,
+                    canUndo = canUndo,
+                    canRedo = canRedo,
+                    isDark = isDark,
+                    isVertical = isVertical,
                     collapsed = toolbarCollapsed,
                     showOptions = showToolOptions,
+                    onUndo = ::performUndo,
+                    onRedo = ::performRedo,
                     onToggleCollapsed = { toolbarCollapsed = !toolbarCollapsed },
                     onSelectTool = { selected ->
                         if (toolConfig.activeTool == selected) {
                             showToolOptions = !showToolOptions
                         } else {
                             toolConfig = toolConfig.copy(activeTool = selected)
-                            showToolOptions = selected != ToolType.PAN && selected != ToolType.IMAGE && selected != ToolType.LINK
+                            showToolOptions = selected.isEraserTool || selected == ToolType.TAPE
                         }
                     },
                     onApplyPreset = { preset ->
@@ -992,9 +1014,12 @@ fun EditorScreen(
                             highlighterWidth = if (preset.tool == ToolType.HIGHLIGHTER) preset.width else toolConfig.highlighterWidth
                         )
                     },
+                    onColorSelected = { argb ->
+                        if (toolConfig.colorArgb == argb) showPaletteDialog = true
+                        else toolConfig = toolConfig.copy(colorArgb = argb)
+                    },
                     onOpenPaletteDialog = { showPaletteDialog = true },
                     onOpenStickerSheet = { showStickerSheet = true },
-                    onColorSelected = { argb -> toolConfig = toolConfig.copy(colorArgb = argb) },
                     onWidthChanged = { w ->
                         toolConfig = when (toolConfig.activeTool) {
                             ToolType.HIGHLIGHTER -> toolConfig.copy(highlighterWidth = w)
@@ -1015,15 +1040,13 @@ fun EditorScreen(
                     },
                     onToggleLaserTrail = { toolConfig = toolConfig.copy(laserTrailMode = !toolConfig.laserTrailMode) },
                     onTapeColorSelected = { hex -> toolConfig = toolConfig.copy(tapeColorHex = hex) },
-                    onToggleAllTapes = {
-                        repository.setAllTapesRevealed(notebook.id, safePageIndex, !allTapesRevealed)
-                    },
+                    onToggleAllTapes = { repository.setAllTapesRevealed(notebook.id, safePageIndex, !allTapesRevealed) },
                     modifier = Modifier
-                        .align(toolDockAlignment)
+                        .align(align)
                         .then(
                             when (activeToolbarPos) {
                                 ToolbarPosition.TOP -> Modifier.padding(top = 10.dp, start = 12.dp, end = 12.dp)
-                                ToolbarPosition.BOTTOM -> Modifier.navigationBarsPadding().padding(bottom = 58.dp, start = 12.dp, end = 12.dp)
+                                ToolbarPosition.BOTTOM -> Modifier.navigationBarsPadding().padding(bottom = 14.dp, start = 12.dp, end = 12.dp)
                                 ToolbarPosition.LEFT -> Modifier.padding(start = 10.dp, top = 12.dp, bottom = 68.dp)
                                 ToolbarPosition.RIGHT -> Modifier.padding(end = 10.dp, top = 12.dp, bottom = 68.dp)
                             }
@@ -1031,50 +1054,96 @@ fun EditorScreen(
                 )
             }
 
-            // Minimal Bottom Page Indicator Pill
+            // Focus mode exit pill
+            if (focusMode) {
+                FloatingPill(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .statusBarsPadding()
+                        .padding(12.dp)
+                ) {
+                    MinimalIconButton(
+                        icon = Icons.Rounded.FullscreenExit,
+                        contentDescription = "Exit focus mode",
+                        size = 32.dp,
+                        iconSize = 18.dp,
+                        onClick = { focusMode = false }
+                    )
+                }
+            }
+
+            // Floating Pomodoro/Timer corner chip (bottom-left)
+            if (timerRunning || (timerMode != StudyTimerMode.STOPWATCH && timerSeconds < 25 * 60 && timerSeconds > 0)) {
+                FloatingTimerChip(
+                    label = formatTimerSeconds(timerSeconds),
+                    isRunning = timerRunning,
+                    onClick = { showTimerSheet = true },
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .navigationBarsPadding()
+                        .padding(start = 14.dp, bottom = 14.dp)
+                )
+            }
+
+            // ZoomBoxView docked writing strip
+            zoomBoxRect?.let { zRect ->
+                ZoomBoxView(
+                    page = currentPage,
+                    toolConfig = toolConfig,
+                    pdfBackgroundBitmap = pdfBitmap,
+                    boxRect = zRect,
+                    onBoxRectChange = { zoomBoxRect = it },
+                    onStrokeAdded = { stroke ->
+                        pushUndoSnapshot(currentPage)
+                        repository.addStroke(notebook.id, safePageIndex, stroke)
+                    },
+                    onClose = { zoomBoxRect = null },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(bottom = if (activeToolbarPos == ToolbarPosition.BOTTOM && !focusMode) 80.dp else 60.dp)
+                        .padding(horizontal = 12.dp)
+                )
+            }
+
+            // Bottom-Right Subtle Floating Page Pill (`‹ 3 / 12 › +`)
             FloatingPill(
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
+                    .align(Alignment.BottomEnd)
                     .navigationBarsPadding()
-                    .padding(bottom = 10.dp),
-                contentPadding = 3.dp
+                    .padding(end = 14.dp, bottom = if (activeToolbarPos == ToolbarPosition.BOTTOM && !focusMode) 70.dp else 14.dp),
+                contentPadding = 2.dp
             ) {
                 MinimalIconButton(
                     icon = Icons.AutoMirrored.Rounded.ArrowBack,
                     contentDescription = "Previous page",
-                    size = 30.dp,
-                    iconSize = 16.dp,
+                    size = 26.dp,
+                    iconSize = 14.dp,
                     enabled = safePageIndex > 0,
                     onClick = { if (safePageIndex > 0) currentPageIndex = safePageIndex - 1 }
                 )
                 Text(
                     text = "${safePageIndex + 1} / ${notebook.pages.size}",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Medium,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(6.dp))
                         .clickable { showPagesSheet = true }
-                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                        .padding(horizontal = 6.dp, vertical = 4.dp)
                 )
                 MinimalIconButton(
                     icon = Icons.AutoMirrored.Rounded.ArrowForward,
                     contentDescription = "Next page",
-                    size = 30.dp,
-                    iconSize = 16.dp,
+                    size = 26.dp,
+                    iconSize = 14.dp,
                     enabled = safePageIndex < notebook.pages.lastIndex,
                     onClick = { if (safePageIndex < notebook.pages.lastIndex) currentPageIndex = safePageIndex + 1 }
-                )
-                Box(
-                    modifier = Modifier
-                        .width(HairlineWidth)
-                        .height(16.dp)
-                        .background(MaterialTheme.colorScheme.outline)
                 )
                 MinimalIconButton(
                     icon = Icons.Rounded.Add,
                     contentDescription = "Add page",
-                    size = 30.dp,
-                    iconSize = 17.dp,
+                    size = 26.dp,
+                    iconSize = 15.dp,
                     tint = MaterialTheme.colorScheme.primary,
                     onClick = {
                         repository.addPage(notebook.id, afterIndex = safePageIndex)
@@ -1083,11 +1152,19 @@ fun EditorScreen(
                 )
             }
 
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(bottom = 56.dp, start = 16.dp, end = 16.dp)
+            )
+
             if (isExporting) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.28f)),
+                        .background(Color.Black.copy(alpha = 0.25f)),
                     contentAlignment = Alignment.Center
                 ) {
                     HairlineCard {
@@ -1191,12 +1268,11 @@ fun EditorScreen(
             onSeekTo = { ms -> audioEngine.seekTo(ms) },
             onSpeedChange = { speed -> audioEngine.setPlaybackSpeed(speed) },
             onAddMarker = { memo ->
-                val marker = VoiceMarker(
-                    timeMs = playbackPosMs,
-                    pageIndex = safePageIndex,
-                    label = "Page ${safePageIndex + 1}"
+                repository.addVoiceMarker(
+                    notebook.id,
+                    memo.id,
+                    VoiceMarker(timeMs = playbackPosMs, pageIndex = safePageIndex, label = "Page ${safePageIndex + 1}")
                 )
-                repository.addVoiceMarker(notebook.id, memo.id, marker)
             },
             onJumpToPage = { idx ->
                 if (idx in notebook.pages.indices) {
@@ -1360,7 +1436,7 @@ fun EditorScreen(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(nb.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text("${nb.pages.size} pages", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("${nb.pages.size} pp.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                             }
                         }
@@ -1368,9 +1444,7 @@ fun EditorScreen(
                 }
             },
             confirmButton = {},
-            dismissButton = {
-                TextButton(onClick = { showSplitPicker = false }) { Text("Cancel") }
-            }
+            dismissButton = { TextButton(onClick = { showSplitPicker = false }) { Text("Cancel") } }
         )
     }
 
@@ -1426,7 +1500,6 @@ fun EditorScreen(
                                             .size(12.dp)
                                             .clip(CircleShape)
                                             .background(Color(pc.backgroundColorArgb))
-                                            .border(HairlineWidth, MaterialTheme.colorScheme.outline, CircleShape)
                                     )
                                 }
                             )
@@ -1513,7 +1586,7 @@ fun EditorScreen(
                 repository.addStickyNote(
                     notebook.id,
                     safePageIndex,
-                    StickyNote(
+                    com.opennotes.app.model.StickyNote(
                         text = text,
                         x = sx,
                         y = sy,
@@ -1556,8 +1629,6 @@ private fun PrimaryCanvasPane(
     notebookId: String,
     pageIndex: Int,
     repository: NoteRepository,
-    ocrStudyEngine: OcrStudyEngine,
-    exportEngine: ExportEngine,
     onUndoSnapshot: () -> Unit,
     onUndo: () -> Unit,
     onRedo: () -> Unit,
@@ -1566,7 +1637,7 @@ private fun PrimaryCanvasPane(
     onImageTap: (Float, Float) -> Unit,
     onStickerTap: (Float, Float) -> Unit,
     onLinkTap: (Float, Float) -> Unit,
-    onLinkActivate: (com.opennotes.app.model.PageLink) -> Unit,
+    onLinkActivate: (PageLink) -> Unit,
     onLassoOcr: (List<Stroke>) -> Unit
 ) {
     NoteCanvas(
@@ -1612,18 +1683,23 @@ private fun PrimaryCanvasPane(
 }
 
 @Composable
-private fun FloatingToolDock(
+private fun LiquidGlassToolbar(
     toolConfig: ToolConfig,
     penPresets: List<PenPreset>,
+    canUndo: Boolean,
+    canRedo: Boolean,
+    isDark: Boolean,
     isVertical: Boolean,
     collapsed: Boolean,
     showOptions: Boolean,
+    onUndo: () -> Unit,
+    onRedo: () -> Unit,
     onToggleCollapsed: () -> Unit,
     onSelectTool: (ToolType) -> Unit,
     onApplyPreset: (PenPreset) -> Unit,
+    onColorSelected: (Long) -> Unit,
     onOpenPaletteDialog: () -> Unit,
     onOpenStickerSheet: () -> Unit,
-    onColorSelected: (Long) -> Unit,
     onWidthChanged: (Float) -> Unit,
     onToggleFilled: () -> Unit,
     onToggleEraseHighlighterOnly: () -> Unit,
@@ -1635,24 +1711,43 @@ private fun FloatingToolDock(
 ) {
     var shapesMenuExpanded by remember { mutableStateOf(false) }
 
-    val primaryTools = remember {
+    val coreTools = remember {
         listOf(
-            ToolType.PAN to Icons.Rounded.PanTool,
             ToolType.FOUNTAIN_PEN to Icons.Rounded.Create,
-            ToolType.BALLPOINT to Icons.Rounded.Edit,
             ToolType.PENCIL to Icons.Rounded.Draw,
             ToolType.BRUSH_PEN to Icons.Rounded.Brush,
+            ToolType.BALLPOINT to Icons.Rounded.Edit,
             ToolType.HIGHLIGHTER to Icons.Rounded.Highlight,
             ToolType.ERASER_STROKE to Icons.Rounded.CleaningServices,
             ToolType.ERASER_PARTIAL to Icons.Rounded.AutoFixHigh,
             ToolType.LASSO to Icons.Rounded.Gesture,
-            ToolType.TAPE to Icons.Rounded.VisibilityOff,
-            ToolType.LASER to Icons.Rounded.Circle,
+            ToolType.TAPE to Icons.Rounded.VisibilityOff
+        )
+    }
+    val insertTools = remember {
+        listOf(
             ToolType.TEXT_BOX to Icons.Rounded.TextFields,
             ToolType.STICKY_NOTE to Icons.AutoMirrored.Rounded.StickyNote2,
             ToolType.IMAGE to Icons.Rounded.Image,
-            ToolType.LINK to Icons.Rounded.Link
+            ToolType.LINK to Icons.Rounded.Link,
+            ToolType.LASER to Icons.Rounded.Circle,
+            ToolType.PAN to Icons.Rounded.PanTool
         )
+    }
+
+    val pinnedColors = remember(isDark) {
+        if (isDark) listOf(0xFFF4F5F5, 0xFF0091FF, 0xFFFF6369) else PinnedInkColors
+    }
+
+    val widthSizes: List<Pair<Float, Float>> = when (toolConfig.activeTool) {
+        ToolType.HIGHLIGHTER -> listOf(12f to 4.5f, 20f to 6.5f, 32f to 9f)
+        ToolType.ERASER_STROKE, ToolType.ERASER_PARTIAL -> listOf(16f to 4.5f, 28f to 6.5f, 44f to 9f)
+        else -> listOf(2.5f to 4f, 4.5f to 6f, 8f to 9f)
+    }
+    val currentWidth = when (toolConfig.activeTool) {
+        ToolType.HIGHLIGHTER -> toolConfig.highlighterWidth
+        ToolType.ERASER_STROKE, ToolType.ERASER_PARTIAL -> toolConfig.eraserWidth
+        else -> toolConfig.strokeWidth
     }
 
     if (collapsed) {
@@ -1660,9 +1755,9 @@ private fun FloatingToolDock(
             MinimalIconButton(
                 icon = Icons.Rounded.Create,
                 contentDescription = "Expand toolbar",
+                selected = true,
                 size = 34.dp,
                 iconSize = 18.dp,
-                selected = true,
                 onClick = onToggleCollapsed
             )
         }
@@ -1674,10 +1769,226 @@ private fun FloatingToolDock(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        // Contextual secondary options strip (horizontal only)
-        if (!isVertical && showOptions) {
+        if (isVertical) {
+            FloatingPill(contentPadding = 4.dp) {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    MinimalIconButton(
+                        icon = Icons.Rounded.KeyboardArrowUp,
+                        contentDescription = "Collapse",
+                        size = 28.dp,
+                        iconSize = 15.dp,
+                        onClick = onToggleCollapsed
+                    )
+                    MinimalIconButton(
+                        icon = Icons.AutoMirrored.Rounded.Undo,
+                        contentDescription = "Undo",
+                        enabled = canUndo,
+                        size = 32.dp,
+                        iconSize = 16.dp,
+                        onClick = onUndo
+                    )
+                    MinimalIconButton(
+                        icon = Icons.AutoMirrored.Rounded.Redo,
+                        contentDescription = "Redo",
+                        enabled = canRedo,
+                        size = 32.dp,
+                        iconSize = 16.dp,
+                        onClick = onRedo
+                    )
+                    HorizontalDivider(modifier = Modifier.width(20.dp), thickness = HairlineWidth)
+                    (coreTools + insertTools).forEach { (tool, icon) ->
+                        MinimalIconButton(
+                            icon = icon,
+                            contentDescription = tool.displayName,
+                            selected = toolConfig.activeTool == tool,
+                            size = 32.dp,
+                            iconSize = 17.dp,
+                            onClick = { onSelectTool(tool) }
+                        )
+                    }
+                    MinimalIconButton(
+                        icon = Icons.Rounded.Style,
+                        contentDescription = "Stickers",
+                        size = 32.dp,
+                        iconSize = 17.dp,
+                        onClick = onOpenStickerSheet
+                    )
+                }
+            }
+        } else {
+            // Single Unified Liquid Glass Horizontal Pill
+            FloatingPill(contentPadding = 4.dp) {
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    // Undo / Redo
+                    MinimalIconButton(
+                        icon = Icons.AutoMirrored.Rounded.Undo,
+                        contentDescription = "Undo",
+                        enabled = canUndo,
+                        size = 32.dp,
+                        iconSize = 17.dp,
+                        onClick = onUndo
+                    )
+                    MinimalIconButton(
+                        icon = Icons.AutoMirrored.Rounded.Redo,
+                        contentDescription = "Redo",
+                        enabled = canRedo,
+                        size = 32.dp,
+                        iconSize = 17.dp,
+                        onClick = onRedo
+                    )
+                    ToolbarDivider()
+
+                    // Core writing & editing tools
+                    coreTools.forEach { (tool, icon) ->
+                        MinimalIconButton(
+                            icon = icon,
+                            contentDescription = tool.displayName,
+                            selected = toolConfig.activeTool == tool,
+                            size = 33.dp,
+                            iconSize = 17.dp,
+                            onClick = { onSelectTool(tool) }
+                        )
+                    }
+
+                    // Shapes dropdown
+                    Box {
+                        MinimalIconButton(
+                            icon = Icons.Rounded.Rectangle,
+                            contentDescription = "Shapes",
+                            selected = toolConfig.activeTool.isShapeTool,
+                            size = 33.dp,
+                            iconSize = 17.dp,
+                            onClick = { shapesMenuExpanded = true }
+                        )
+                        DropdownMenu(
+                            expanded = shapesMenuExpanded,
+                            onDismissRequest = { shapesMenuExpanded = false }
+                        ) {
+                            listOf(
+                                ToolType.SHAPE_LINE to Icons.Rounded.HorizontalRule,
+                                ToolType.SHAPE_RECT to Icons.Rounded.Rectangle,
+                                ToolType.SHAPE_OVAL to Icons.Rounded.Circle,
+                                ToolType.SHAPE_ARROW to Icons.AutoMirrored.Rounded.ArrowForward,
+                                ToolType.SHAPE_TRIANGLE to Icons.Rounded.ChangeHistory
+                            ).forEach { (shapeTool, icon) ->
+                                DropdownMenuItem(
+                                    text = { Text(shapeTool.displayName) },
+                                    leadingIcon = { Icon(icon, contentDescription = null) },
+                                    onClick = {
+                                        shapesMenuExpanded = false
+                                        onSelectTool(shapeTool)
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    insertTools.forEach { (tool, icon) ->
+                        MinimalIconButton(
+                            icon = icon,
+                            contentDescription = tool.displayName,
+                            selected = toolConfig.activeTool == tool,
+                            tint = if (tool == ToolType.LASER && toolConfig.activeTool == tool) Color.White else null,
+                            selectedContainerColor = if (tool == ToolType.LASER) BrandRose else MaterialTheme.colorScheme.primaryContainer,
+                            size = 33.dp,
+                            iconSize = 17.dp,
+                            onClick = { onSelectTool(tool) }
+                        )
+                    }
+
+                    MinimalIconButton(
+                        icon = Icons.Rounded.Style,
+                        contentDescription = "Stickers",
+                        size = 33.dp,
+                        iconSize = 17.dp,
+                        onClick = onOpenStickerSheet
+                    )
+
+                    ToolbarDivider()
+
+                    // 3 pinned live color dots + palette icon
+                    Row(
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        pinnedColors.forEach { argb ->
+                            val selected = toolConfig.colorArgb == argb
+                            Box(
+                                modifier = Modifier
+                                    .size(20.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(argb))
+                                    .border(
+                                        width = if (selected) 2.dp else HairlineWidth,
+                                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                                        shape = CircleShape
+                                    )
+                                    .clickable { onColorSelected(argb) }
+                            )
+                        }
+                        MinimalIconButton(
+                            icon = Icons.Rounded.Palette,
+                            contentDescription = "Palette & Presets",
+                            size = 26.dp,
+                            iconSize = 15.dp,
+                            onClick = onOpenPaletteDialog
+                        )
+                    }
+
+                    ToolbarDivider()
+
+                    // 3 live stroke-width dots (thin / medium / thick)
+                    Row(
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        widthSizes.forEach { (widthPx, dotDp) ->
+                            val isSelected = kotlin.math.abs(currentWidth - widthPx) < 1.2f
+                            Box(
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
+                                    )
+                                    .clickable { onWidthChanged(widthPx) },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(dotDp.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                        )
+                                )
+                            }
+                        }
+                    }
+
+                    MinimalIconButton(
+                        icon = Icons.Rounded.KeyboardArrowDown,
+                        contentDescription = "Collapse toolbar",
+                        size = 26.dp,
+                        iconSize = 15.dp,
+                        onClick = onToggleCollapsed
+                    )
+                }
+            }
+
+            // Contextual advanced popover pill (only shown when active tool tapped again / eraser / tape)
             val active = toolConfig.activeTool
-            if (active.isInkTool || active.isEraserTool || active.isShapeTool || active == ToolType.TAPE || active == ToolType.LASER) {
+            if (showOptions && (active.isInkTool || active.isEraserTool || active.isShapeTool || active == ToolType.TAPE || active == ToolType.LASER)) {
                 FloatingPill(contentPadding = 6.dp) {
                     Row(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -1693,9 +2004,10 @@ private fun FloatingToolDock(
                                     size = 22.dp
                                 )
                             }
-                            TextButton(onClick = onToggleAllTapes, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
-                                Text("Toggle All", style = MaterialTheme.typography.labelSmall)
-                            }
+                            TextButton(
+                                onClick = onToggleAllTapes,
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                            ) { Text("Toggle All", style = MaterialTheme.typography.labelSmall) }
                         } else if (active.isEraserTool) {
                             FilterChip(
                                 selected = toolConfig.eraseHighlighterOnly,
@@ -1703,7 +2015,7 @@ private fun FloatingToolDock(
                                 label = { Text("Highlighter only", style = MaterialTheme.typography.labelSmall) }
                             )
                         } else {
-                            InkColorSwatches.forEach { argb ->
+                            ExtendedInkSwatches.forEach { argb ->
                                 ColorSwatchDot(
                                     color = Color(argb),
                                     selected = toolConfig.colorArgb == argb,
@@ -1711,28 +2023,31 @@ private fun FloatingToolDock(
                                     size = 22.dp
                                 )
                             }
-                            MinimalIconButton(
-                                icon = Icons.Rounded.Palette,
-                                contentDescription = "Custom palette",
-                                size = 26.dp,
-                                iconSize = 16.dp,
-                                onClick = onOpenPaletteDialog
-                            )
+                            if (penPresets.isNotEmpty()) {
+                                ToolbarDivider()
+                                penPresets.take(4).forEach { preset ->
+                                    Box(
+                                        modifier = Modifier
+                                            .size(20.dp)
+                                            .clip(CircleShape)
+                                            .background(Color(preset.colorArgb).copy(alpha = preset.alpha.coerceIn(0.45f, 1f)))
+                                            .clickable { onApplyPreset(preset) }
+                                    )
+                                }
+                            }
                         }
 
                         if (active.isInkTool || active.isEraserTool || active.isShapeTool) {
-                            val value: Float
-                            val range: ClosedFloatingPointRange<Float>
-                            when (active) {
-                                ToolType.HIGHLIGHTER -> { value = toolConfig.highlighterWidth; range = 8f..42f }
-                                ToolType.ERASER_STROKE, ToolType.ERASER_PARTIAL -> { value = toolConfig.eraserWidth; range = 10f..60f }
-                                else -> { value = toolConfig.strokeWidth; range = 1.5f..18f }
+                            val range = when (active) {
+                                ToolType.HIGHLIGHTER -> 8f..42f
+                                ToolType.ERASER_STROKE, ToolType.ERASER_PARTIAL -> 10f..60f
+                                else -> 1.5f..18f
                             }
                             Slider(
-                                value = value.coerceIn(range.start, range.endInclusive),
+                                value = currentWidth.coerceIn(range.start, range.endInclusive),
                                 onValueChange = onWidthChanged,
                                 valueRange = range,
-                                modifier = Modifier.width(88.dp)
+                                modifier = Modifier.width(96.dp)
                             )
                         }
 
@@ -1761,142 +2076,18 @@ private fun FloatingToolDock(
                 }
             }
         }
-
-        // Main tool pill (horizontal or vertical)
-        Surface(
-            shape = RoundedCornerShape(999.dp),
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
-            tonalElevation = 3.dp,
-            shadowElevation = 6.dp,
-            border = BorderStroke(HairlineWidth, MaterialTheme.colorScheme.outline)
-        ) {
-            if (isVertical) {
-                Column(
-                    modifier = Modifier
-                        .verticalScroll(rememberScrollState())
-                        .padding(vertical = 6.dp, horizontal = 4.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    MinimalIconButton(
-                        icon = Icons.Rounded.KeyboardArrowUp,
-                        contentDescription = "Collapse toolbar",
-                        size = 30.dp,
-                        iconSize = 16.dp,
-                        onClick = onToggleCollapsed
-                    )
-                    primaryTools.forEach { (tool, icon) ->
-                        MinimalIconButton(
-                            icon = icon,
-                            contentDescription = tool.displayName,
-                            selected = toolConfig.activeTool == tool,
-                            size = 34.dp,
-                            iconSize = 18.dp,
-                            onClick = { onSelectTool(tool) }
-                        )
-                    }
-                    MinimalIconButton(
-                        icon = Icons.Rounded.Palette,
-                        contentDescription = "Stickers",
-                        size = 34.dp,
-                        iconSize = 18.dp,
-                        onClick = onOpenStickerSheet
-                    )
-                }
-            } else {
-                Row(
-                    modifier = Modifier
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 6.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    // Quick Pen Presets
-                    penPresets.take(4).forEach { preset ->
-                        Box(
-                            modifier = Modifier
-                                .size(24.dp)
-                                .clip(CircleShape)
-                                .background(Color(preset.colorArgb).copy(alpha = preset.alpha.coerceIn(0.45f, 1f)))
-                                .border(
-                                    width = if (toolConfig.activeTool == preset.tool && toolConfig.colorArgb == preset.colorArgb) 2.dp else HairlineWidth,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    shape = CircleShape
-                                )
-                                .clickable { onApplyPreset(preset) }
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .padding(horizontal = 4.dp)
-                            .width(HairlineWidth)
-                            .height(20.dp)
-                            .background(MaterialTheme.colorScheme.outline)
-                    )
-                    primaryTools.forEach { (tool, icon) ->
-                        MinimalIconButton(
-                            icon = icon,
-                            contentDescription = tool.displayName,
-                            selected = toolConfig.activeTool == tool,
-                            tint = if (tool == ToolType.LASER && toolConfig.activeTool == tool) Color.White else null,
-                            selectedContainerColor = if (tool == ToolType.LASER) BrandRose else MaterialTheme.colorScheme.primaryContainer,
-                            size = 34.dp,
-                            iconSize = 18.dp,
-                            onClick = { onSelectTool(tool) }
-                        )
-                    }
-                    // Shapes popover
-                    Box {
-                        MinimalIconButton(
-                            icon = Icons.Rounded.Rectangle,
-                            contentDescription = "Shapes",
-                            selected = toolConfig.activeTool.isShapeTool,
-                            size = 34.dp,
-                            iconSize = 18.dp,
-                            onClick = { shapesMenuExpanded = true }
-                        )
-                        DropdownMenu(
-                            expanded = shapesMenuExpanded,
-                            onDismissRequest = { shapesMenuExpanded = false }
-                        ) {
-                            listOf(
-                                ToolType.SHAPE_LINE to Icons.Rounded.HorizontalRule,
-                                ToolType.SHAPE_RECT to Icons.Rounded.Rectangle,
-                                ToolType.SHAPE_OVAL to Icons.Rounded.Circle,
-                                ToolType.SHAPE_ARROW to Icons.AutoMirrored.Rounded.ArrowForward,
-                                ToolType.SHAPE_TRIANGLE to Icons.Rounded.ChangeHistory
-                            ).forEach { (shapeTool, icon) ->
-                                DropdownMenuItem(
-                                    text = { Text(shapeTool.displayName) },
-                                    leadingIcon = { Icon(icon, contentDescription = null) },
-                                    onClick = {
-                                        shapesMenuExpanded = false
-                                        onSelectTool(shapeTool)
-                                    }
-                                )
-                            }
-                        }
-                    }
-                    // Sticker picker
-                    MinimalIconButton(
-                        icon = Icons.Rounded.Style,
-                        contentDescription = "Stickers",
-                        size = 34.dp,
-                        iconSize = 18.dp,
-                        onClick = onOpenStickerSheet
-                    )
-                    // Collapse handle
-                    MinimalIconButton(
-                        icon = Icons.Rounded.KeyboardArrowDown,
-                        contentDescription = "Collapse toolbar",
-                        size = 28.dp,
-                        iconSize = 16.dp,
-                        onClick = onToggleCollapsed
-                    )
-                }
-            }
-        }
     }
+}
+
+@Composable
+private fun ToolbarDivider() {
+    Box(
+        modifier = Modifier
+            .padding(horizontal = 4.dp)
+            .width(HairlineWidth)
+            .height(18.dp)
+            .background(MaterialTheme.colorScheme.outline)
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -1928,15 +2119,9 @@ private fun PagesBottomSheet(
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.background
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 24.dp)
-        ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -1945,16 +2130,12 @@ private fun PagesBottomSheet(
                     onClick = onAppendPdf,
                     shape = RoundedCornerShape(10.dp),
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                ) {
-                    Text("+ PDF")
-                }
+                ) { Text("+ PDF") }
                 Button(
                     onClick = onAddPage,
                     shape = RoundedCornerShape(10.dp),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                ) {
-                    Text("+ Page")
-                }
+                ) { Text("+ Page") }
             }
             Spacer(modifier = Modifier.height(6.dp))
             TabRow(selectedTabIndex = tab, containerColor = Color.Transparent) {
@@ -1962,9 +2143,7 @@ private fun PagesBottomSheet(
                 Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Bookmarked (${pages.count { it.isBookmarked }})") })
             }
             LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(340.dp),
+                modifier = Modifier.fillMaxWidth().height(340.dp),
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -1982,17 +2161,13 @@ private fun PagesBottomSheet(
                     }
 
                     HairlineCard(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onSelectPage(idx) },
+                        modifier = Modifier.fillMaxWidth().clickable { onSelectPage(idx) },
                         containerColor = if (isCurrent) {
-                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
                         } else MaterialTheme.colorScheme.surface
                     ) {
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(
@@ -2019,7 +2194,7 @@ private fun PagesBottomSheet(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text("Page ${idx + 1}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                                 Text(
-                                    "${page.template.displayName} • ${page.strokes.size} strokes",
+                                    "${page.template.displayName} · ${page.strokes.size} strokes",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -2153,7 +2328,6 @@ private fun VoiceMemosBottomSheet(
                 )
             }
 
-            // Playback speed row
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -2205,7 +2379,7 @@ private fun VoiceMemosBottomSheet(
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(memo.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         Text(
-                                            "${formatMs(if (active) playbackPositionMs else 0L)} / ${formatMs(dur)} • p.${memo.pageIndex + 1}",
+                                            "${formatMs(if (active) playbackPositionMs else 0L)} / ${formatMs(dur)} · p.${memo.pageIndex + 1}",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -2214,9 +2388,7 @@ private fun VoiceMemosBottomSheet(
                                         TextButton(
                                             onClick = { onAddMarker(memo) },
                                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                                        ) {
-                                            Text("Mark p.${currentPageIndex + 1}", fontSize = 11.sp)
-                                        }
+                                        ) { Text("Mark p.${currentPageIndex + 1}", fontSize = 11.sp) }
                                     }
                                     MinimalIconButton(
                                         icon = Icons.Rounded.Delete,
@@ -2245,7 +2417,7 @@ private fun VoiceMemosBottomSheet(
                                                 }
                                             ) {
                                                 Text(
-                                                    "${formatMs(marker.timeMs)} • p.${marker.pageIndex + 1}",
+                                                    "${formatMs(marker.timeMs)} · p.${marker.pageIndex + 1}",
                                                     style = MaterialTheme.typography.labelSmall,
                                                     modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                                                 )
@@ -2264,7 +2436,7 @@ private fun VoiceMemosBottomSheet(
 
 private fun handleLinkActivation(
     context: android.content.Context,
-    link: com.opennotes.app.model.PageLink,
+    link: PageLink,
     onNavigateToNotebook: (String, Int) -> Unit
 ) {
     val ext = link.externalUrl

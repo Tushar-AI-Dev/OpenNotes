@@ -47,8 +47,38 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val settings by repository.settings.collectAsState()
+            val allNotebooks by repository.notebooks.collectAsState()
+
+            var openTabIds by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
             var activeNotebookId by rememberSaveable { mutableStateOf<String?>(null) }
             var activeInitialPageIndex by rememberSaveable { mutableIntStateOf(0) }
+
+            fun openNotebookInTab(id: String, pageIdx: Int = 0) {
+                if (id !in openTabIds) {
+                    openTabIds = openTabIds + id
+                }
+                activeInitialPageIndex = pageIdx
+                activeNotebookId = id
+            }
+
+            fun closeTab(id: String) {
+                val idx = openTabIds.indexOf(id)
+                if (idx == -1) return
+                val updated = openTabIds.filterNot { it == id }
+                openTabIds = updated
+                if (activeNotebookId == id) {
+                    audioEngine.stopPlayback()
+                    activeNotebookId = when {
+                        updated.isEmpty() -> null
+                        idx < updated.size -> updated[idx]
+                        else -> updated.last()
+                    }
+                    activeInitialPageIndex = 0
+                }
+            }
+
+            // Keep openTabs synchronized with existing notebooks
+            val openTabs = openTabIds.mapNotNull { id -> allNotebooks.firstOrNull { it.id == id } }
 
             OpenNotesTheme(
                 darkTheme = settings.darkMode,
@@ -71,22 +101,29 @@ class MainActivity : ComponentActivity() {
                                 exportEngine = exportEngine,
                                 backupEngine = backupEngine,
                                 onOpenNotebook = { id, pageIdx ->
-                                    activeInitialPageIndex = pageIdx
-                                    activeNotebookId = id
+                                    openNotebookInTab(id, pageIdx)
                                 }
                             )
                         } else {
                             EditorScreen(
                                 notebookId = notebookId,
                                 initialPageIndex = activeInitialPageIndex,
+                                openTabs = openTabs,
+                                onSelectTab = { id ->
+                                    if (id != activeNotebookId) {
+                                        activeInitialPageIndex = 0
+                                        activeNotebookId = id
+                                    }
+                                },
+                                onCloseTab = { id -> closeTab(id) },
+                                onAddTabNotebook = { id -> openNotebookInTab(id, 0) },
                                 repository = repository,
                                 pdfEngine = pdfEngine,
                                 exportEngine = exportEngine,
                                 audioEngine = audioEngine,
                                 ocrStudyEngine = ocrStudyEngine,
                                 onNavigateToNotebook = { targetId, pageIdx ->
-                                    activeInitialPageIndex = pageIdx
-                                    activeNotebookId = targetId
+                                    openNotebookInTab(targetId, pageIdx)
                                 },
                                 onBack = {
                                     audioEngine.stopPlayback()

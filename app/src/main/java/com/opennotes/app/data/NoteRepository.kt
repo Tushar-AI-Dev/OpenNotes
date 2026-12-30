@@ -968,7 +968,7 @@ class NoteRepository(private val context: Context) {
         PenPreset(
             id = "preset-fountain-ink",
             tool = ToolType.FOUNTAIN_PEN,
-            colorArgb = 0xFF18181B,
+            colorArgb = 0xFF0B141C,
             width = 3.8f,
             alpha = 1f,
             label = "Ink"
@@ -976,7 +976,7 @@ class NoteRepository(private val context: Context) {
         PenPreset(
             id = "preset-ballpoint-indigo",
             tool = ToolType.BALLPOINT,
-            colorArgb = 0xFF3B5BDB,
+            colorArgb = 0xFF007AFF,
             width = 3.0f,
             alpha = 1f,
             label = "Blue"
@@ -1043,26 +1043,26 @@ class NoteRepository(private val context: Context) {
         val coursesFolder = Folder(
             id = "folder-courses",
             name = "Courses",
-            colorHex = "#3B5BDB",
+            colorHex = "#1D4ED8",
             createdAt = now - DAY_MS * 4
         )
         val researchFolder = Folder(
             id = "folder-research",
             name = "Research & Projects",
-            colorHex = "#4D7C6B",
+            colorHex = "#0D9488",
             createdAt = now - DAY_MS * 2
         )
         val personalFolder = Folder(
             id = "folder-personal",
             name = "Personal Journal",
-            colorHex = "#B45309",
+            colorHex = "#0F172A",
             createdAt = now - DAY_MS
         )
 
         val sampleWaveStroke = Stroke(
             id = "stroke-sample-curve",
             tool = ToolType.FOUNTAIN_PEN,
-            colorArgb = 0xFF3B5BDB,
+            colorArgb = 0xFF007AFF,
             width = 4.5f,
             alpha = 1f,
             points = listOf(
@@ -1095,10 +1095,10 @@ class NoteRepository(private val context: Context) {
             id = "notebook-calculus",
             title = "Calculus & Linear Algebra",
             folderId = coursesFolder.id,
-            coverColorHex = "#3B5BDB",
+            coverColorHex = "#1D4ED8",
             coverStyle = CoverStyle.ARCHIVAL,
             template = PaperTemplate.CORNELL,
-            paperColor = PaperColor.WARM_IVORY,
+            paperColor = PaperColor.WHITE,
             isStarred = true,
             isPdfNotebook = false,
             tags = listOf("math", "exam-prep"),
@@ -1107,7 +1107,7 @@ class NoteRepository(private val context: Context) {
                     id = "page-calc-1",
                     index = 0,
                     template = PaperTemplate.CORNELL,
-                    paperColor = PaperColor.WARM_IVORY,
+                    paperColor = PaperColor.WHITE,
                     isBookmarked = true,
                     strokes = listOf(sampleHighlightStroke, sampleWaveStroke),
                     shapes = listOf(
@@ -1139,7 +1139,7 @@ class NoteRepository(private val context: Context) {
                             x = 245f,
                             y = 70f,
                             width = 480f,
-                            colorArgb = 0xFF1C1C1F,
+                            colorArgb = 0xFF0B141C,
                             fontSizeSp = 20f,
                             isBold = true
                         ),
@@ -1149,7 +1149,7 @@ class NoteRepository(private val context: Context) {
                             x = 36f,
                             y = 140f,
                             width = 180f,
-                            colorArgb = 0xFF3B5BDB,
+                            colorArgb = 0xFF007AFF,
                             fontSizeSp = 13f,
                             isBold = true
                         ),
@@ -1203,10 +1203,10 @@ class NoteRepository(private val context: Context) {
             id = "notebook-ideas",
             title = "Project Sketchbook",
             folderId = researchFolder.id,
-            coverColorHex = "#4D7C6B",
+            coverColorHex = "#0F172A",
             coverStyle = CoverStyle.MONO_FRAME,
             template = PaperTemplate.DOT_GRID,
-            paperColor = PaperColor.SAGE_MIST,
+            paperColor = PaperColor.WHITE,
             isStarred = false,
             tags = listOf("design", "ideas"),
             pages = listOf(
@@ -1936,16 +1936,16 @@ class NoteRepository(private val context: Context) {
 
     private fun parseSettings(obj: JSONObject): AppSettings = AppSettings(
         darkMode = obj.optBoolean("darkMode", false),
-        accentHex = obj.optString("accentHex", "#3B5BDB"),
-        defaultTemplate = enumValueOrDefault(obj.optString("defaultTemplate"), PaperTemplate.DOT_GRID),
-        defaultPaperColor = enumValueOrDefault(obj.optString("defaultPaperColor"), PaperColor.WARM_IVORY),
+        accentHex = obj.optString("accentHex", "#007AFF"),
+        defaultTemplate = enumValueOrDefault(obj.optString("defaultTemplate"), PaperTemplate.LINED),
+        defaultPaperColor = enumValueOrDefault(obj.optString("defaultPaperColor"), PaperColor.WHITE),
         defaultStylusOnly = obj.optBoolean("defaultStylusOnly", false),
-        toolbarPosition = enumValueOrDefault(obj.optString("toolbarPosition"), ToolbarPosition.BOTTOM),
+        toolbarPosition = enumValueOrDefault(obj.optString("toolbarPosition"), ToolbarPosition.TOP),
         autoShapeSnap = obj.optBoolean("autoShapeSnap", true),
         eraseHighlighterOnly = obj.optBoolean("eraseHighlighterOnly", false),
         showRuler = obj.optBoolean("showRuler", false),
         showZoomBox = obj.optBoolean("showZoomBox", false),
-        gridColumns = obj.optInt("gridColumns", 2).coerceIn(1, 4)
+        gridColumns = obj.optInt("gridColumns", 3).coerceIn(1, 4)
     )
 
     private fun parseStringList(arr: JSONArray): List<String> {

@@ -13,41 +13,75 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
-// Exported brand & stationery accents (kept compatible with v1 callers)
-val BrandBlue = Color(0xFF3B5BDB)
-val BrandBlueLight = Color(0xFF748FFC)
-val BrandIndigo = Color(0xFF3B5BDB)
-val BrandAmber = Color(0xFFB45309)
-val BrandTeal = Color(0xFF4D7C6B)
-val BrandRose = Color(0xFFBE4B49)
+// Clean Pro semantic tokens
+val ProBlue = Color(0xFF007AFF)
+val ProBlueDark = Color(0xFF0091FF)
+val ProObsidian = Color(0xFF0B141C)
+val ProFrost = Color(0xFFF4F5F5)
+
+val EditorBackdropLight = Color(0xFFF4F5F7)
+val EditorBackdropDark = Color(0xFF141517)
+
+// Soft tinted Quick Action tile colors (Library header)
+val QuickNoteBgLight = Color(0xFFF2EFFF)
+val QuickNoteFgLight = Color(0xFF4B3B9E)
+val QuickNoteBgDark = Color(0xFF2B263F)
+val QuickNoteFgDark = Color(0xFFC4B5FD)
+
+val ImportPdfBgLight = Color(0xFFEFFFDC)
+val ImportPdfFgLight = Color(0xFF3F6A20)
+val ImportPdfBgDark = Color(0xFF23321C)
+val ImportPdfFgDark = Color(0xFFB7E493)
+
+val WhiteboardBgLight = Color(0xFFFFE9E6)
+val WhiteboardFgLight = Color(0xFFA03B30)
+val WhiteboardBgDark = Color(0xFF3B2522)
+val WhiteboardFgDark = Color(0xFFFCA5A5)
+
+val ImageNoteBgLight = Color(0xFFFCEBFD)
+val ImageNoteFgLight = Color(0xFF7D358C)
+val ImageNoteBgDark = Color(0xFF36213B)
+val ImageNoteFgDark = Color(0xFFE9B5F2)
+
+// Exported brand tokens (kept compatible with existing callers)
+val BrandBlue = ProBlue
+val BrandBlueLight = ProBlueDark
+val BrandIndigo = Color(0xFF6366F1)
+val BrandAmber = Color(0xFFEA580C)
+val BrandTeal = Color(0xFF16A34A)
+val BrandRose = Color(0xFFE5484D)
 val BrandPlum = Color(0xFF6D5CAE)
 val BrandSlate = Color(0xFF334155)
 
-// Calm paper-stationery neutral tokens
-val WarmStoneBg = Color(0xFFF6F5F1)
-val CrispPaperSurface = Color(0xFFFFFFFF)
-val SoftStoneContainer = Color(0xFFEFECE6)
-val HairlineStone = Color(0xFFE3DFD7)
-val CharcoalInk = Color(0xFF1C1C1F)
-val MutedSlateInk = Color(0xFF6B6A67)
+// Neutral Light & True Neutral Obsidian Dark tokens
+private val LightBg = Color(0xFFFFFFFF)
+private val LightSurface = Color(0xFFFFFFFF)
+private val LightSurfaceContainer = Color(0xFFF4F5F5)
+private val LightSurfaceContainerHigh = Color(0xFFECEEEF)
+private val LightOutline = Color(0x14000000)       // rgba(0,0,0,0.08)
+private val LightOutlineVariant = Color(0x0D000000) // rgba(0,0,0,0.05)
+private val LightInk = ProObsidian
+private val LightMutedInk = Color(0xFF6D747A)
 
-val ObsidianBg = Color(0xFF111215)
-val ElevatedDarkCard = Color(0xFF191B20)
-val DarkSurfaceContainer = Color(0xFF20232A)
-val DarkHairline = Color(0xFF2C303A)
-val WarmOffWhiteInk = Color(0xFFECEAE4)
-val DarkMutedInk = Color(0xFF9C9A93)
+private val DarkBg = Color(0xFF0E0F0F)
+private val DarkSurface = Color(0xFF191A1A)
+private val DarkSurfaceContainer = Color(0xFF242527)
+private val DarkSurfaceContainerHigh = Color(0xFF2E3033)
+private val DarkOutline = Color(0x1AFFFFFF)         // rgba(255,255,255,0.10)
+private val DarkOutlineVariant = Color(0x0DFFFFFF)  // rgba(255,255,255,0.05)
+private val DarkInk = ProFrost
+private val DarkMutedInk = Color(0xFF989B9E)
 
 val AccentPalette: List<Pair<String, String>> = listOf(
-    "#3B5BDB" to "Indigo",
-    "#4D7C6B" to "Sage",
-    "#B45309" to "Amber",
-    "#6D5CAE" to "Plum",
-    "#334155" to "Slate",
-    "#BE4B49" to "Terracotta"
+    "#007AFF" to "Blue",
+    "#0B141C" to "Obsidian",
+    "#16A34A" to "Green",
+    "#E5484D" to "Red",
+    "#EA580C" to "Amber",
+    "#6366F1" to "Indigo"
 )
 
-fun parseHexColor(hex: String, fallback: Color = BrandBlue): Color {
+fun parseHexColor(hex: String, fallback: Color = ProBlue): Color {
     return try {
         val cleaned = hex.trim().removePrefix("#")
         val value = cleaned.toLong(16)
@@ -63,72 +97,76 @@ fun parseHexColor(hex: String, fallback: Color = BrandBlue): Color {
 
 private fun buildLightScheme(accent: Color) = lightColorScheme(
     primary = accent,
-    onPrimary = if (accent.luminance() > 0.55f) CharcoalInk else Color.White,
-    primaryContainer = lerp(accent, CrispPaperSurface, 0.86f),
-    onPrimaryContainer = lerp(accent, CharcoalInk, 0.45f),
-    secondary = BrandTeal,
+    onPrimary = if (accent.luminance() > 0.55f) LightInk else Color.White,
+    primaryContainer = lerp(accent, LightSurface, 0.88f),
+    onPrimaryContainer = lerp(accent, LightInk, 0.35f),
+    secondary = Color(0xFF16A34A),
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFE5EEE9),
-    onSecondaryContainer = Color(0xFF223D33),
-    tertiary = BrandAmber,
+    secondaryContainer = Color(0xFFE8F5EC),
+    onSecondaryContainer = Color(0xFF14532D),
+    tertiary = Color(0xFFEA580C),
     onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFF6EBDD),
-    onTertiaryContainer = Color(0xFF5A2E07),
-    background = WarmStoneBg,
-    onBackground = CharcoalInk,
-    surface = CrispPaperSurface,
-    onSurface = CharcoalInk,
-    surfaceVariant = SoftStoneContainer,
-    onSurfaceVariant = MutedSlateInk,
-    surfaceContainerLowest = CrispPaperSurface,
-    surfaceContainerLow = Color(0xFFF9F8F5),
-    surfaceContainer = SoftStoneContainer,
-    surfaceContainerHigh = Color(0xFFE9E5DD),
-    surfaceContainerHighest = Color(0xFFE1DDD3),
-    outline = HairlineStone,
-    outlineVariant = Color(0xFFEBE7DF),
-    error = Color(0xFFBE4B49),
+    tertiaryContainer = Color(0xFFFFF1E6),
+    onTertiaryContainer = Color(0xFF7C2D12),
+    background = LightBg,
+    onBackground = LightInk,
+    surface = LightSurface,
+    onSurface = LightInk,
+    surfaceVariant = LightSurfaceContainer,
+    onSurfaceVariant = LightMutedInk,
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFFAFAFB),
+    surfaceContainer = LightSurfaceContainer,
+    surfaceContainerHigh = LightSurfaceContainerHigh,
+    surfaceContainerHighest = Color(0xFFE3E6E8),
+    outline = LightOutline,
+    outlineVariant = LightOutlineVariant,
+    error = Color(0xFFE5484D),
     onError = Color.White
 )
 
 private fun buildDarkScheme(accent: Color) = darkColorScheme(
-    primary = lerp(accent, Color.White, 0.34f),
-    onPrimary = Color(0xFF101216),
-    primaryContainer = lerp(accent, ObsidianBg, 0.62f),
-    onPrimaryContainer = lerp(accent, WarmOffWhiteInk, 0.72f),
-    secondary = Color(0xFF7FB39E),
-    onSecondary = Color(0xFF0D2119),
-    secondaryContainer = Color(0xFF22342C),
-    onSecondaryContainer = Color(0xFFD5E9E0),
-    tertiary = Color(0xFFD99A52),
-    onTertiary = Color(0xFF2C1903),
-    tertiaryContainer = Color(0xFF3E2A15),
-    onTertiaryContainer = Color(0xFFF3DEC2),
-    background = ObsidianBg,
-    onBackground = WarmOffWhiteInk,
-    surface = ElevatedDarkCard,
-    onSurface = WarmOffWhiteInk,
+    primary = accent,
+    onPrimary = if (accent.luminance() > 0.55f) Color(0xFF0B141C) else Color.White,
+    primaryContainer = lerp(accent, DarkBg, 0.72f),
+    onPrimaryContainer = lerp(accent, DarkInk, 0.75f),
+    secondary = Color(0xFF34D399),
+    onSecondary = Color(0xFF052E16),
+    secondaryContainer = Color(0xFF1A2B22),
+    onSecondaryContainer = Color(0xFFA7F3D0),
+    tertiary = Color(0xFFFB923C),
+    onTertiary = Color(0xFF431407),
+    tertiaryContainer = Color(0xFF2E2018),
+    onTertiaryContainer = Color(0xFFFED7AA),
+    background = DarkBg,
+    onBackground = DarkInk,
+    surface = DarkSurface,
+    onSurface = DarkInk,
     surfaceVariant = DarkSurfaceContainer,
     onSurfaceVariant = DarkMutedInk,
-    surfaceContainerLowest = Color(0xFF0D0E11),
-    surfaceContainerLow = ElevatedDarkCard,
+    surfaceContainerLowest = Color(0xFF0A0B0B),
+    surfaceContainerLow = Color(0xFF141517),
     surfaceContainer = DarkSurfaceContainer,
-    surfaceContainerHigh = Color(0xFF262A33),
-    surfaceContainerHighest = Color(0xFF2E333E),
-    outline = DarkHairline,
-    outlineVariant = Color(0xFF23262E),
-    error = Color(0xFFE07A78),
-    onError = Color(0xFF381110)
+    surfaceContainerHigh = DarkSurfaceContainerHigh,
+    surfaceContainerHighest = Color(0xFF393B3F),
+    outline = DarkOutline,
+    outlineVariant = DarkOutlineVariant,
+    error = Color(0xFFF87171),
+    onError = Color(0xFF450A0A)
 )
 
 @Composable
 fun OpenNotesTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    accentHex: String = "#3B5BDB",
+    accentHex: String = "#007AFF",
     content: @Composable () -> Unit
 ) {
-    val accent = parseHexColor(accentHex, BrandBlue)
-    val colorScheme = if (darkTheme) buildDarkScheme(accent) else buildLightScheme(accent)
+    val resolvedAccent = when {
+        darkTheme && accentHex.equals("#007AFF", ignoreCase = true) -> ProBlueDark
+        darkTheme && accentHex.equals("#0B141C", ignoreCase = true) -> ProFrost
+        else -> parseHexColor(accentHex, if (darkTheme) ProBlueDark else ProBlue)
+    }
+    val colorScheme = if (darkTheme) buildDarkScheme(resolvedAccent) else buildLightScheme(resolvedAccent)
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {

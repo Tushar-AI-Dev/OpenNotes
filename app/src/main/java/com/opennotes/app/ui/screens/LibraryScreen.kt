@@ -7,9 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,8 +19,10 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -39,18 +39,20 @@ import androidx.compose.material.icons.automirrored.rounded.DriveFileMove
 import androidx.compose.material.icons.automirrored.rounded.Label
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.MergeType
-import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.CreateNewFolder
+import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.GridView
-import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Search
@@ -65,22 +67,17 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -93,6 +90,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -104,19 +102,38 @@ import com.opennotes.app.engine.ExportEngine
 import com.opennotes.app.engine.PdfEngine
 import com.opennotes.app.model.CoverStyle
 import com.opennotes.app.model.Folder
+import com.opennotes.app.model.ImageElement
 import com.opennotes.app.model.Notebook
 import com.opennotes.app.model.PaperColor
 import com.opennotes.app.model.PaperTemplate
 import com.opennotes.app.model.SearchHit
 import com.opennotes.app.model.SortOrder
 import com.opennotes.app.ui.components.ColorSwatchDot
+import com.opennotes.app.ui.components.FolderIconTile
 import com.opennotes.app.ui.components.HairlineCard
 import com.opennotes.app.ui.components.HairlineWidth
 import com.opennotes.app.ui.components.MinimalIconButton
+import com.opennotes.app.ui.components.ObsidianActionPill
+import com.opennotes.app.ui.components.QuickStartTile
 import com.opennotes.app.ui.components.StationeryCoverArtwork
 import com.opennotes.app.ui.theme.BrandBlue
-import com.opennotes.app.ui.theme.BrandRose
 import com.opennotes.app.ui.theme.BrandTeal
+import com.opennotes.app.ui.theme.ImageNoteBgDark
+import com.opennotes.app.ui.theme.ImageNoteBgLight
+import com.opennotes.app.ui.theme.ImageNoteFgDark
+import com.opennotes.app.ui.theme.ImageNoteFgLight
+import com.opennotes.app.ui.theme.ImportPdfBgDark
+import com.opennotes.app.ui.theme.ImportPdfBgLight
+import com.opennotes.app.ui.theme.ImportPdfFgDark
+import com.opennotes.app.ui.theme.ImportPdfFgLight
+import com.opennotes.app.ui.theme.QuickNoteBgDark
+import com.opennotes.app.ui.theme.QuickNoteBgLight
+import com.opennotes.app.ui.theme.QuickNoteFgDark
+import com.opennotes.app.ui.theme.QuickNoteFgLight
+import com.opennotes.app.ui.theme.WhiteboardBgDark
+import com.opennotes.app.ui.theme.WhiteboardBgLight
+import com.opennotes.app.ui.theme.WhiteboardFgDark
+import com.opennotes.app.ui.theme.WhiteboardFgLight
 import com.opennotes.app.ui.theme.parseHexColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -129,17 +146,16 @@ private const val FILTER_ALL = "__ALL__"
 private const val FILTER_STARRED = "__STARRED__"
 
 private val CoverColorSwatches = listOf(
-    "#3B5BDB", // Indigo
-    "#4D7C6B", // Sage
-    "#334155", // Slate
-    "#B45309", // Amber
-    "#6D5CAE", // Plum
-    "#BE4B49", // Terracotta
-    "#1C1C1F", // Charcoal
-    "#6B8E9B"  // Dusty Blue
+    "#007AFF", // Electric Blue
+    "#0F172A", // Obsidian
+    "#1D4ED8", // Royal Blue
+    "#0D9488", // Teal
+    "#16A34A", // Green
+    "#EA580C", // Amber
+    "#E5484D", // Red
+    "#6366F1"  // Indigo
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LibraryScreen(
     repository: NoteRepository,
@@ -151,6 +167,7 @@ fun LibraryScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
     val folders by repository.folders.collectAsState()
     val allNotebooks by repository.notebooks.collectAsState()
@@ -169,7 +186,7 @@ fun LibraryScreen(
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var isGridView by rememberSaveable { mutableStateOf(true) }
 
-    var fabMenuExpanded by remember { mutableStateOf(false) }
+    var newMenuExpanded by remember { mutableStateOf(false) }
     var showNewNotebookDialog by remember { mutableStateOf(false) }
     var showNewFolderDialog by remember { mutableStateOf(false) }
     var showSettingsSheet by remember { mutableStateOf(false) }
@@ -184,6 +201,10 @@ fun LibraryScreen(
 
     var isBusy by remember { mutableStateOf(false) }
     var busyMessage by remember { mutableStateOf("") }
+
+    val shortDate = remember {
+        SimpleDateFormat("MMM d", Locale.getDefault()).format(Date())
+    }
 
     val pdfImportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -215,11 +236,48 @@ fun LibraryScreen(
                         pageCount = pageCount,
                         folderId = folderId
                     )
-                    snackbarHostState.showSnackbar("Imported \"$cleanTitle\" ($pageCount pages)")
+                    snackbarHostState.showSnackbar("Imported \"$cleanTitle\" ($pageCount pp.)")
                     onOpenNotebook(nb.id, 0)
                 }
             } else {
                 snackbarHostState.showSnackbar("Could not import PDF.")
+            }
+        }
+    }
+
+    val imageNoteLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            isBusy = true
+            busyMessage = "Creating image note…"
+            val savedPath = withContext(Dispatchers.IO) { exportEngine.copyImageFromUri(uri) }
+            isBusy = false
+            if (savedPath != null) {
+                val folderId = selectedFilter.takeUnless { it == FILTER_ALL || it == FILTER_STARRED }
+                val nb = repository.createNotebook(
+                    title = "Image Note · $shortDate",
+                    folderId = folderId,
+                    coverColorHex = "#6366F1",
+                    coverStyle = CoverStyle.GRADIENT,
+                    template = PaperTemplate.BLANK,
+                    paperColor = PaperColor.WHITE
+                )
+                repository.addImageElement(
+                    nb.id,
+                    0,
+                    ImageElement(
+                        filePath = savedPath,
+                        x = 180f,
+                        y = 260f,
+                        width = 840f,
+                        height = 640f
+                    )
+                )
+                onOpenNotebook(nb.id, 0)
+            } else {
+                snackbarHostState.showSnackbar("Could not load image.")
             }
         }
     }
@@ -264,266 +322,175 @@ fun LibraryScreen(
 
     val folderMap = remember(folders) { folders.associateBy { it.id } }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = {
-            Column(
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .statusBarsPadding()
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            // ---- Custom Clean Pro Header Row ----
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.background)
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                TopAppBar(
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.background,
-                        titleContentColor = MaterialTheme.colorScheme.onBackground
-                    ),
-                    title = {
-                        Text(
-                            text = "OpenNotes",
-                            style = MaterialTheme.typography.headlineMedium,
-                            maxLines = 1
-                        )
-                    },
-                    actions = {
-                        MinimalIconButton(
-                            icon = if (searchExpanded) Icons.Rounded.Close else Icons.Rounded.Search,
-                            contentDescription = "Search",
-                            selected = searchExpanded,
-                            onClick = {
-                                searchExpanded = !searchExpanded
-                                if (!searchExpanded) searchQuery = ""
-                            }
-                        )
-                        Box {
-                            MinimalIconButton(
-                                icon = Icons.AutoMirrored.Rounded.Sort,
-                                contentDescription = "Sort",
-                                onClick = { sortMenuExpanded = true }
-                            )
-                            DropdownMenu(
-                                expanded = sortMenuExpanded,
-                                onDismissRequest = { sortMenuExpanded = false }
-                            ) {
-                                SortOrder.entries.forEach { order ->
-                                    DropdownMenuItem(
-                                        text = { Text(order.displayName) },
-                                        trailingIcon = {
-                                            if (sortOrder == order) {
-                                                Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(16.dp))
-                                            }
-                                        },
-                                        onClick = {
-                                            sortOrder = order
-                                            sortMenuExpanded = false
-                                        }
-                                    )
-                                }
-                            }
-                        }
-                        MinimalIconButton(
-                            icon = if (isGridView) Icons.Rounded.ViewAgenda else Icons.Rounded.GridView,
-                            contentDescription = if (isGridView) "List view" else "Grid view",
-                            onClick = { isGridView = !isGridView }
-                        )
-                        Box {
-                            MinimalIconButton(
-                                icon = Icons.Rounded.Style,
-                                contentDescription = "Flashcards",
-                                onClick = { showFlashcardsSheet = true }
-                            )
-                            if (dueCardCount > 0) {
-                                Box(
-                                    modifier = Modifier
-                                        .align(Alignment.TopEnd)
-                                        .padding(6.dp)
-                                        .size(7.dp)
-                                        .clip(CircleShape)
-                                        .background(BrandRose)
-                                )
-                            }
-                        }
-                        MinimalIconButton(
-                            icon = Icons.Rounded.Settings,
-                            contentDescription = "Settings",
-                            onClick = { showSettingsSheet = true }
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = "OpenNotes",
+                    style = MaterialTheme.typography.displaySmall.copy(fontSize = 26.sp),
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 1,
+                    modifier = Modifier.weight(1f)
+                )
+                MinimalIconButton(
+                    icon = if (searchExpanded) Icons.Rounded.Close else Icons.Rounded.Search,
+                    contentDescription = "Search",
+                    selected = searchExpanded,
+                    size = 34.dp,
+                    iconSize = 19.dp,
+                    onClick = {
+                        searchExpanded = !searchExpanded
+                        if (!searchExpanded) searchQuery = ""
                     }
                 )
-
-                AnimatedVisibility(
-                    visible = searchExpanded,
-                    enter = expandVertically(),
-                    exit = shrinkVertically()
-                ) {
-                    OutlinedTextField(
-                        value = searchQuery,
-                        onValueChange = { searchQuery = it },
-                        placeholder = { Text("Search titles, tags, notes, OCR, memos…") },
-                        leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, modifier = Modifier.size(19.dp)) },
-                        trailingIcon = {
-                            if (searchQuery.isNotEmpty()) {
-                                MinimalIconButton(
-                                    icon = Icons.Rounded.Close,
-                                    contentDescription = "Clear",
-                                    size = 30.dp,
-                                    iconSize = 16.dp,
-                                    onClick = { searchQuery = "" }
-                                )
-                            }
-                        },
-                        singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 6.dp)
+                Box {
+                    MinimalIconButton(
+                        icon = Icons.Rounded.Style,
+                        contentDescription = "Flashcards",
+                        size = 34.dp,
+                        iconSize = 19.dp,
+                        onClick = { showFlashcardsSheet = true }
                     )
-                }
-
-                // Minimal folder chips row
-                LazyRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    item {
-                        MinimalFilterPill(
-                            label = "All",
-                            selected = selectedFilter == FILTER_ALL,
-                            onClick = { selectedFilter = FILTER_ALL }
-                        )
-                    }
-                    item {
-                        MinimalFilterPill(
-                            label = "Starred",
-                            selected = selectedFilter == FILTER_STARRED,
-                            onClick = { selectedFilter = FILTER_STARRED }
-                        )
-                    }
-                    items(folders, key = { it.id }) { folder ->
-                        MinimalFilterPill(
-                            label = folder.name,
-                            dotColor = parseHexColor(folder.colorHex, BrandBlue),
-                            selected = selectedFilter == folder.id,
-                            onClick = { selectedFilter = folder.id }
-                        )
-                    }
-                    item {
-                        Surface(
+                    if (dueCardCount > 0) {
+                        Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .clickable { showNewFolderDialog = true },
-                            shape = RoundedCornerShape(999.dp),
-                            color = Color.Transparent,
-                            border = BorderStroke(HairlineWidth, MaterialTheme.colorScheme.outline)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(
-                                    Icons.Rounded.CreateNewFolder,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(14.dp),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Text(
-                                    "+ Folder",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
+                                .align(Alignment.TopEnd)
+                                .padding(6.dp)
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primary)
+                        )
                     }
                 }
-
-                HorizontalDivider(thickness = HairlineWidth, color = MaterialTheme.colorScheme.outlineVariant)
-            }
-        },
-        floatingActionButton = {
-            Box {
-                FloatingActionButton(
-                    onClick = { fabMenuExpanded = true },
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    shape = RoundedCornerShape(16.dp)
-                ) {
-                    Icon(Icons.Rounded.Add, contentDescription = "Create or import")
-                }
-                DropdownMenu(
-                    expanded = fabMenuExpanded,
-                    onDismissRequest = { fabMenuExpanded = false }
-                ) {
-                    DropdownMenuItem(
-                        text = { Text("New Notebook") },
-                        leadingIcon = { Icon(Icons.AutoMirrored.Rounded.MenuBook, contentDescription = null) },
-                        onClick = {
-                            fabMenuExpanded = false
-                            showNewNotebookDialog = true
-                        }
+                MinimalIconButton(
+                    icon = if (isGridView) Icons.Rounded.ViewAgenda else Icons.Rounded.GridView,
+                    contentDescription = if (isGridView) "List view" else "Grid view",
+                    size = 34.dp,
+                    iconSize = 19.dp,
+                    onClick = { isGridView = !isGridView }
+                )
+                MinimalIconButton(
+                    icon = Icons.Rounded.Settings,
+                    contentDescription = "Settings",
+                    size = 34.dp,
+                    iconSize = 19.dp,
+                    onClick = { showSettingsSheet = true }
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Box {
+                    ObsidianActionPill(
+                        label = "New",
+                        icon = Icons.Rounded.Add,
+                        onClick = { newMenuExpanded = true }
                     )
-                    DropdownMenuItem(
-                        text = { Text("Import PDF") },
-                        leadingIcon = { Icon(Icons.Rounded.PictureAsPdf, contentDescription = null, tint = BrandTeal) },
-                        onClick = {
-                            fabMenuExpanded = false
-                            appendPdfTarget = null
-                            pdfImportLauncher.launch(arrayOf("application/pdf"))
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Merge PDFs") },
-                        leadingIcon = { Icon(Icons.AutoMirrored.Rounded.MergeType, contentDescription = null) },
-                        onClick = {
-                            fabMenuExpanded = false
-                            showMergePdfsSheet = true
-                        }
-                    )
-                    HorizontalDivider(thickness = HairlineWidth, color = MaterialTheme.colorScheme.outline)
-                    DropdownMenuItem(
-                        text = { Text("Backup Library (.zip)") },
-                        leadingIcon = { Icon(Icons.Rounded.Backup, contentDescription = null) },
-                        onClick = {
-                            fabMenuExpanded = false
-                            scope.launch {
-                                isBusy = true
-                                busyMessage = "Creating backup…"
-                                repository.saveNow()
-                                val zip = withContext(Dispatchers.IO) {
-                                    backupEngine.exportBackupZip(repository.getDatabaseFile())
-                                }
-                                isBusy = false
-                                if (zip != null) {
-                                    exportEngine.shareFile(zip, "application/zip", "Save OpenNotes Backup")
-                                } else {
-                                    snackbarHostState.showSnackbar("Backup failed.")
+                    DropdownMenu(
+                        expanded = newMenuExpanded,
+                        onDismissRequest = { newMenuExpanded = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("New Notebook") },
+                            leadingIcon = { Icon(Icons.AutoMirrored.Rounded.MenuBook, contentDescription = null) },
+                            onClick = {
+                                newMenuExpanded = false
+                                showNewNotebookDialog = true
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Import PDF") },
+                            leadingIcon = { Icon(Icons.Rounded.PictureAsPdf, contentDescription = null, tint = BrandTeal) },
+                            onClick = {
+                                newMenuExpanded = false
+                                appendPdfTarget = null
+                                pdfImportLauncher.launch(arrayOf("application/pdf"))
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Merge PDFs") },
+                            leadingIcon = { Icon(Icons.AutoMirrored.Rounded.MergeType, contentDescription = null) },
+                            onClick = {
+                                newMenuExpanded = false
+                                showMergePdfsSheet = true
+                            }
+                        )
+                        HorizontalDivider(thickness = HairlineWidth, color = MaterialTheme.colorScheme.outline)
+                        DropdownMenuItem(
+                            text = { Text("Backup Library (.zip)") },
+                            leadingIcon = { Icon(Icons.Rounded.Backup, contentDescription = null) },
+                            onClick = {
+                                newMenuExpanded = false
+                                scope.launch {
+                                    isBusy = true
+                                    busyMessage = "Creating backup…"
+                                    repository.saveNow()
+                                    val zip = withContext(Dispatchers.IO) {
+                                        backupEngine.exportBackupZip(repository.getDatabaseFile())
+                                    }
+                                    isBusy = false
+                                    if (zip != null) {
+                                        exportEngine.shareFile(zip, "application/zip", "Save OpenNotes Backup")
+                                    } else {
+                                        snackbarHostState.showSnackbar("Backup failed.")
+                                    }
                                 }
                             }
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Restore Backup") },
-                        leadingIcon = { Icon(Icons.Rounded.Restore, contentDescription = null) },
-                        onClick = {
-                            fabMenuExpanded = false
-                            restoreBackupLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*"))
-                        }
-                    )
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Restore Backup") },
+                            leadingIcon = { Icon(Icons.Rounded.Restore, contentDescription = null) },
+                            onClick = {
+                                newMenuExpanded = false
+                                restoreBackupLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*"))
+                            }
+                        )
+                    }
                 }
             }
-        }
-    ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .background(MaterialTheme.colorScheme.background)
-        ) {
+
+            // ---- Expandable Inline Search Capsule ----
+            AnimatedVisibility(
+                visible = searchExpanded,
+                enter = expandVertically(),
+                exit = shrinkVertically()
+            ) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    placeholder = { Text("Search notebooks, tags, text, OCR, memos…") },
+                    leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, modifier = Modifier.size(19.dp)) },
+                    trailingIcon = {
+                        if (searchQuery.isNotEmpty()) {
+                            MinimalIconButton(
+                                icon = Icons.Rounded.Close,
+                                contentDescription = "Clear",
+                                size = 28.dp,
+                                iconSize = 15.dp,
+                                onClick = { searchQuery = "" }
+                            )
+                        }
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(999.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 4.dp)
+                        .padding(bottom = 8.dp)
+                )
+            }
+
+            // ---- Body: Deep Search OR Clean Pro Shelf ----
             if (searchQuery.isNotBlank()) {
-                // Deep search results jumping straight to target notebook + page
                 if (deepSearchHits.isEmpty()) {
                     LibraryEmptyState(
                         title = "No matches found",
@@ -533,9 +500,9 @@ fun LibraryScreen(
                     )
                 } else {
                     LazyColumn(
-                        contentPadding = PaddingValues(16.dp),
+                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier.fillMaxSize().navigationBarsPadding()
                     ) {
                         items(deepSearchHits) { hit ->
                             HairlineCard(
@@ -573,7 +540,7 @@ fun LibraryScreen(
                                                 color = MaterialTheme.colorScheme.primary
                                             )
                                             Text(
-                                                text = "• ${hit.matchType}",
+                                                text = "· ${hit.matchType}",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
@@ -592,146 +559,359 @@ fun LibraryScreen(
                         }
                     }
                 }
-            } else if (filteredNotebooks.isEmpty()) {
-                LibraryEmptyState(
-                    title = "Quiet shelf",
-                    subtitle = "Create a notebook or import a PDF to start writing.",
-                    actionLabel = "New Notebook",
-                    onAction = { showNewNotebookDialog = true }
-                )
-            } else if (isGridView) {
-                val columns = settings.gridColumns.coerceIn(2, 3)
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(columns),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(20.dp),
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    items(filteredNotebooks, key = { it.id }) { notebook ->
-                        NotebookGridItem(
-                            notebook = notebook,
-                            folder = notebook.folderId?.let { folderMap[it] },
-                            onClick = { onOpenNotebook(notebook.id, 0) },
-                            onToggleStar = { repository.toggleStar(notebook.id) },
-                            onRename = { renameNotebookTarget = notebook },
-                            onEditTags = { tagsNotebookTarget = notebook },
-                            onMoveToFolder = { moveNotebookTarget = notebook },
-                            onAppendPdf = {
-                                appendPdfTarget = notebook
-                                pdfImportLauncher.launch(arrayOf("application/pdf"))
-                            },
-                            onExportPdf = {
-                                scope.launch {
-                                    isBusy = true
-                                    busyMessage = "Exporting PDF…"
-                                    val exported = withContext(Dispatchers.IO) {
-                                        exportEngine.exportNotebookToPdf(notebook, pdfEngine)
-                                    }
-                                    isBusy = false
-                                    if (exported != null) {
-                                        exportEngine.shareFile(exported, "application/pdf", "Share ${notebook.title}")
-                                    } else {
-                                        snackbarHostState.showSnackbar("Failed to export PDF.")
-                                    }
-                                }
-                            },
-                            onExportMarkdown = {
-                                scope.launch {
-                                    isBusy = true
-                                    busyMessage = "Exporting Markdown…"
-                                    val md = withContext(Dispatchers.IO) {
-                                        exportEngine.exportNotebookToMarkdown(notebook)
-                                    }
-                                    isBusy = false
-                                    if (md != null) {
-                                        exportEngine.shareFile(md, "text/markdown", "Share ${notebook.title}")
-                                    } else {
-                                        snackbarHostState.showSnackbar("Failed to export Markdown.")
-                                    }
-                                }
-                            },
-                            onDelete = { deleteNotebookTarget = notebook }
-                        )
-                    }
-                }
             } else {
-                LazyColumn(
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.fillMaxSize()
+                // Quick-Start 4 Pastel Tiles
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp)
+                        .padding(top = 4.dp, bottom = 18.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    items(filteredNotebooks, key = { it.id }) { notebook ->
-                        NotebookListItem(
-                            notebook = notebook,
-                            folder = notebook.folderId?.let { folderMap[it] },
-                            onClick = { onOpenNotebook(notebook.id, 0) },
-                            onToggleStar = { repository.toggleStar(notebook.id) },
-                            onRename = { renameNotebookTarget = notebook },
-                            onEditTags = { tagsNotebookTarget = notebook },
-                            onMoveToFolder = { moveNotebookTarget = notebook },
-                            onAppendPdf = {
-                                appendPdfTarget = notebook
-                                pdfImportLauncher.launch(arrayOf("application/pdf"))
-                            },
-                            onExportPdf = {
-                                scope.launch {
-                                    isBusy = true
-                                    busyMessage = "Exporting PDF…"
-                                    val exported = withContext(Dispatchers.IO) {
-                                        exportEngine.exportNotebookToPdf(notebook, pdfEngine)
-                                    }
-                                    isBusy = false
-                                    if (exported != null) {
-                                        exportEngine.shareFile(exported, "application/pdf", "Share ${notebook.title}")
-                                    } else {
-                                        snackbarHostState.showSnackbar("Failed to export PDF.")
-                                    }
-                                }
-                            },
-                            onExportMarkdown = {
-                                scope.launch {
-                                    isBusy = true
-                                    busyMessage = "Exporting Markdown…"
-                                    val md = withContext(Dispatchers.IO) {
-                                        exportEngine.exportNotebookToMarkdown(notebook)
-                                    }
-                                    isBusy = false
-                                    if (md != null) {
-                                        exportEngine.shareFile(md, "text/markdown", "Share ${notebook.title}")
-                                    } else {
-                                        snackbarHostState.showSnackbar("Failed to export Markdown.")
-                                    }
-                                }
-                            },
-                            onDelete = { deleteNotebookTarget = notebook }
+                    QuickStartTile(
+                        label = "Quick Note",
+                        icon = Icons.Rounded.EditNote,
+                        containerColor = if (isDark) QuickNoteBgDark else QuickNoteBgLight,
+                        contentColor = if (isDark) QuickNoteFgDark else QuickNoteFgLight,
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            val folderId = selectedFilter.takeUnless { it == FILTER_ALL || it == FILTER_STARRED }
+                            val nb = repository.createNotebook(
+                                title = "Quick Note · $shortDate",
+                                folderId = folderId,
+                                coverColorHex = "#007AFF",
+                                coverStyle = CoverStyle.LINED_STRIPE,
+                                template = PaperTemplate.LINED,
+                                paperColor = PaperColor.WHITE
+                            )
+                            onOpenNotebook(nb.id, 0)
+                        }
+                    )
+                    QuickStartTile(
+                        label = "Import PDF",
+                        icon = Icons.Rounded.PictureAsPdf,
+                        containerColor = if (isDark) ImportPdfBgDark else ImportPdfBgLight,
+                        contentColor = if (isDark) ImportPdfFgDark else ImportPdfFgLight,
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            appendPdfTarget = null
+                            pdfImportLauncher.launch(arrayOf("application/pdf"))
+                        }
+                    )
+                    QuickStartTile(
+                        label = "Whiteboard",
+                        icon = Icons.Rounded.Dashboard,
+                        containerColor = if (isDark) WhiteboardBgDark else WhiteboardBgLight,
+                        contentColor = if (isDark) WhiteboardFgDark else WhiteboardFgLight,
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            val folderId = selectedFilter.takeUnless { it == FILTER_ALL || it == FILTER_STARRED }
+                            val nb = repository.createNotebook(
+                                title = "Whiteboard · $shortDate",
+                                folderId = folderId,
+                                coverColorHex = "#0F172A",
+                                coverStyle = CoverStyle.MONO_FRAME,
+                                template = PaperTemplate.BLANK,
+                                paperColor = PaperColor.WHITE
+                            )
+                            onOpenNotebook(nb.id, 0)
+                        }
+                    )
+                    QuickStartTile(
+                        label = "Image",
+                        icon = Icons.Rounded.Image,
+                        containerColor = if (isDark) ImageNoteBgDark else ImageNoteBgLight,
+                        contentColor = if (isDark) ImageNoteFgDark else ImageNoteFgLight,
+                        modifier = Modifier.weight(1f),
+                        onClick = { imageNoteLauncher.launch("image/*") }
+                    )
+                }
+
+                // Folders Section Header
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "FOLDERS",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        letterSpacing = 0.8.sp,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        text = "+ Folder",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .clickable { showNewFolderDialog = true }
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(horizontal = 20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    item {
+                        FolderIconTile(
+                            label = "All",
+                            count = allNotebooks.size,
+                            color = MaterialTheme.colorScheme.primary,
+                            selected = selectedFilter == FILTER_ALL,
+                            isSpecial = true,
+                            onClick = { selectedFilter = FILTER_ALL }
+                        )
+                    }
+                    item {
+                        FolderIconTile(
+                            label = "Starred",
+                            count = allNotebooks.count { it.isStarred },
+                            color = Color(0xFFF59E0B),
+                            selected = selectedFilter == FILTER_STARRED,
+                            isSpecial = true,
+                            onClick = { selectedFilter = FILTER_STARRED }
+                        )
+                    }
+                    items(folders, key = { it.id }) { folder ->
+                        FolderIconTile(
+                            label = folder.name,
+                            count = allNotebooks.count { it.folderId == folder.id },
+                            color = parseHexColor(folder.colorHex, BrandBlue),
+                            selected = selectedFilter == folder.id,
+                            onClick = { selectedFilter = folder.id }
                         )
                     }
                 }
-            }
 
-            if (isBusy) {
-                Box(
+                Spacer(modifier = Modifier.height(22.dp))
+
+                // Recent Section Header + Sort Dropdown
+                Row(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.28f))
-                        .clickable(enabled = false) {},
-                    contentAlignment = Alignment.Center
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    HairlineCard {
+                    Text(
+                        text = "RECENT",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        letterSpacing = 0.8.sp
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "${filteredNotebooks.size}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                    )
+                    Spacer(modifier = Modifier.weight(1f))
+                    Box {
                         Row(
-                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { sortMenuExpanded = true }
+                                .padding(horizontal = 6.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                            Text(busyMessage, style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                text = sortOrder.displayName,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Icon(
+                                Icons.Rounded.KeyboardArrowDown,
+                                contentDescription = "Sort",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = sortMenuExpanded,
+                            onDismissRequest = { sortMenuExpanded = false }
+                        ) {
+                            SortOrder.entries.forEach { order ->
+                                DropdownMenuItem(
+                                    text = { Text(order.displayName) },
+                                    trailingIcon = {
+                                        if (sortOrder == order) {
+                                            Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        }
+                                    },
+                                    onClick = {
+                                        sortOrder = order
+                                        sortMenuExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                if (filteredNotebooks.isEmpty()) {
+                    LibraryEmptyState(
+                        title = "No notebooks here",
+                        subtitle = "Tap + New or a quick-start tile above to begin.",
+                        actionLabel = "New Notebook",
+                        onAction = { showNewNotebookDialog = true }
+                    )
+                } else if (isGridView) {
+                    val columns = settings.gridColumns.coerceIn(2, 4)
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(columns),
+                        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 32.dp),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(20.dp),
+                        modifier = Modifier.fillMaxSize().navigationBarsPadding()
+                    ) {
+                        items(filteredNotebooks, key = { it.id }) { notebook ->
+                            NotebookGridItem(
+                                notebook = notebook,
+                                folder = notebook.folderId?.let { folderMap[it] },
+                                onClick = { onOpenNotebook(notebook.id, 0) },
+                                onToggleStar = { repository.toggleStar(notebook.id) },
+                                onRename = { renameNotebookTarget = notebook },
+                                onEditTags = { tagsNotebookTarget = notebook },
+                                onMoveToFolder = { moveNotebookTarget = notebook },
+                                onAppendPdf = {
+                                    appendPdfTarget = notebook
+                                    pdfImportLauncher.launch(arrayOf("application/pdf"))
+                                },
+                                onExportPdf = {
+                                    scope.launch {
+                                        isBusy = true
+                                        busyMessage = "Exporting PDF…"
+                                        val exported = withContext(Dispatchers.IO) {
+                                            exportEngine.exportNotebookToPdf(notebook, pdfEngine)
+                                        }
+                                        isBusy = false
+                                        if (exported != null) {
+                                            exportEngine.shareFile(exported, "application/pdf", "Share ${notebook.title}")
+                                        } else {
+                                            snackbarHostState.showSnackbar("Failed to export PDF.")
+                                        }
+                                    }
+                                },
+                                onExportMarkdown = {
+                                    scope.launch {
+                                        isBusy = true
+                                        busyMessage = "Exporting Markdown…"
+                                        val md = withContext(Dispatchers.IO) {
+                                            exportEngine.exportNotebookToMarkdown(notebook)
+                                        }
+                                        isBusy = false
+                                        if (md != null) {
+                                            exportEngine.shareFile(md, "text/markdown", "Share ${notebook.title}")
+                                        } else {
+                                            snackbarHostState.showSnackbar("Failed to export Markdown.")
+                                        }
+                                    }
+                                },
+                                onDelete = { deleteNotebookTarget = notebook }
+                            )
+                        }
+                    }
+                } else {
+                    LazyColumn(
+                        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 32.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxSize().navigationBarsPadding()
+                    ) {
+                        items(filteredNotebooks, key = { it.id }) { notebook ->
+                            NotebookListItem(
+                                notebook = notebook,
+                                folder = notebook.folderId?.let { folderMap[it] },
+                                onClick = { onOpenNotebook(notebook.id, 0) },
+                                onToggleStar = { repository.toggleStar(notebook.id) },
+                                onRename = { renameNotebookTarget = notebook },
+                                onEditTags = { tagsNotebookTarget = notebook },
+                                onMoveToFolder = { moveNotebookTarget = notebook },
+                                onAppendPdf = {
+                                    appendPdfTarget = notebook
+                                    pdfImportLauncher.launch(arrayOf("application/pdf"))
+                                },
+                                onExportPdf = {
+                                    scope.launch {
+                                        isBusy = true
+                                        busyMessage = "Exporting PDF…"
+                                        val exported = withContext(Dispatchers.IO) {
+                                            exportEngine.exportNotebookToPdf(notebook, pdfEngine)
+                                        }
+                                        isBusy = false
+                                        if (exported != null) {
+                                            exportEngine.shareFile(exported, "application/pdf", "Share ${notebook.title}")
+                                        } else {
+                                            snackbarHostState.showSnackbar("Failed to export PDF.")
+                                        }
+                                    }
+                                },
+                                onExportMarkdown = {
+                                    scope.launch {
+                                        isBusy = true
+                                        busyMessage = "Exporting Markdown…"
+                                        val md = withContext(Dispatchers.IO) {
+                                            exportEngine.exportNotebookToMarkdown(notebook)
+                                        }
+                                        isBusy = false
+                                        if (md != null) {
+                                            exportEngine.shareFile(md, "text/markdown", "Share ${notebook.title}")
+                                        } else {
+                                            snackbarHostState.showSnackbar("Failed to export Markdown.")
+                                        }
+                                    }
+                                },
+                                onDelete = { deleteNotebookTarget = notebook }
+                            )
                         }
                     }
                 }
             }
         }
+
+        // Snackbar Host
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(16.dp)
+        )
+
+        // Busy overlay
+        if (isBusy) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.25f))
+                    .clickable(enabled = false) {},
+                contentAlignment = Alignment.Center
+            ) {
+                HairlineCard {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                        Text(busyMessage, style = MaterialTheme.typography.titleSmall)
+                    }
+                }
+            }
+        }
     }
+
+    // ---- Dialogs & Sheets ----
 
     if (showNewNotebookDialog) {
         NewNotebookDialog(
@@ -859,47 +1039,6 @@ fun LibraryScreen(
 }
 
 @Composable
-private fun MinimalFilterPill(
-    label: String,
-    selected: Boolean,
-    dotColor: Color? = null,
-    onClick: () -> Unit
-) {
-    Surface(
-        modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(999.dp),
-        color = if (selected) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.surface,
-        border = BorderStroke(
-            width = HairlineWidth,
-            color = if (selected) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.outline
-        )
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 13.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            if (dotColor != null) {
-                Box(
-                    modifier = Modifier
-                        .size(7.dp)
-                        .clip(CircleShape)
-                        .background(dotColor)
-                )
-            }
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = if (selected) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onSurface,
-                maxLines = 1
-            )
-        }
-    }
-}
-
-@Composable
 private fun LibraryEmptyState(
     title: String,
     subtitle: String,
@@ -916,19 +1055,19 @@ private fun LibraryEmptyState(
         Icon(
             imageVector = Icons.AutoMirrored.Rounded.MenuBook,
             contentDescription = null,
-            modifier = Modifier.size(40.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+            modifier = Modifier.size(38.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
         )
-        Spacer(modifier = Modifier.height(14.dp))
-        Text(title, style = MaterialTheme.typography.titleLarge)
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Spacer(modifier = Modifier.height(4.dp))
         Text(
             subtitle,
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Spacer(modifier = Modifier.height(18.dp))
-        OutlinedButton(onClick = onAction, shape = RoundedCornerShape(12.dp)) {
+        Spacer(modifier = Modifier.height(16.dp))
+        OutlinedButton(onClick = onAction, shape = RoundedCornerShape(999.dp)) {
             Text(actionLabel)
         }
     }
@@ -949,6 +1088,7 @@ private fun NotebookGridItem(
     onDelete: () -> Unit
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
+    val dateText = remember(notebook.updatedAt) { formatRelativeDate(notebook.updatedAt) }
 
     Column(
         modifier = Modifier
@@ -958,50 +1098,18 @@ private fun NotebookGridItem(
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(0.78f),
+                .aspectRatio(0.76f),
             shape = RoundedCornerShape(10.dp),
-            shadowElevation = 3.dp,
-            border = BorderStroke(HairlineWidth, MaterialTheme.colorScheme.outline)
+            shadowElevation = 4.dp
         ) {
-            Box(modifier = Modifier.fillMaxSize()) {
-                StationeryCoverArtwork(
-                    title = notebook.title,
-                    coverColorHex = notebook.coverColorHex,
-                    coverStyle = notebook.coverStyle,
-                    isPdfNotebook = notebook.isPdfNotebook,
-                    modifier = Modifier.fillMaxSize()
-                )
-                MinimalIconButton(
-                    icon = if (notebook.isStarred) Icons.Rounded.Star else Icons.Rounded.StarOutline,
-                    contentDescription = "Star",
-                    size = 30.dp,
-                    iconSize = 16.dp,
-                    tint = if (notebook.isStarred) Color(0xFFFBBF24) else Color.White.copy(alpha = 0.85f),
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(6.dp)
-                        .clip(CircleShape)
-                        .background(Color.Black.copy(alpha = 0.22f)),
-                    onClick = onToggleStar
-                )
-                if (notebook.isPdfNotebook) {
-                    Surface(
-                        color = Color.Black.copy(alpha = 0.45f),
-                        shape = RoundedCornerShape(5.dp),
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(8.dp)
-                    ) {
-                        Text(
-                            text = "PDF",
-                            color = Color.White,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
-                        )
-                    }
-                }
-            }
+            StationeryCoverArtwork(
+                title = notebook.title,
+                coverColorHex = notebook.coverColorHex,
+                coverStyle = notebook.coverStyle,
+                isPdfNotebook = notebook.isPdfNotebook,
+                isStarred = notebook.isStarred,
+                modifier = Modifier.fillMaxSize()
+            )
         }
 
         Spacer(modifier = Modifier.height(8.dp))
@@ -1013,17 +1121,15 @@ private fun NotebookGridItem(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = notebook.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Medium,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = buildString {
-                        append("${notebook.pages.size}p")
-                        if (folder != null) append(" • ${folder.name}")
-                        if (notebook.tags.isNotEmpty()) append(" • #${notebook.tags.first()}")
-                    },
+                    text = "$dateText · ${notebook.pages.size} pp." +
+                        (if (folder != null) " · ${folder.name}" else ""),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -1032,15 +1138,17 @@ private fun NotebookGridItem(
             }
             Box {
                 MinimalIconButton(
-                    icon = Icons.Rounded.MoreVert,
+                    icon = Icons.Rounded.MoreHoriz,
                     contentDescription = "Options",
-                    size = 26.dp,
+                    size = 24.dp,
                     iconSize = 16.dp,
                     onClick = { menuExpanded = true }
                 )
                 NotebookItemMenu(
                     expanded = menuExpanded,
+                    isStarred = notebook.isStarred,
                     onDismiss = { menuExpanded = false },
+                    onToggleStar = onToggleStar,
                     onRename = onRename,
                     onEditTags = onEditTags,
                     onMoveToFolder = onMoveToFolder,
@@ -1069,9 +1177,7 @@ private fun NotebookListItem(
     onDelete: () -> Unit
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
-    val dateText = remember(notebook.updatedAt) {
-        SimpleDateFormat("MMM d", Locale.getDefault()).format(Date(notebook.updatedAt))
-    }
+    val dateText = remember(notebook.updatedAt) { formatRelativeDate(notebook.updatedAt) }
 
     HairlineCard(
         modifier = Modifier
@@ -1086,8 +1192,8 @@ private fun NotebookListItem(
         ) {
             Box(
                 modifier = Modifier
-                    .width(44.dp)
-                    .height(58.dp)
+                    .width(42.dp)
+                    .height(56.dp)
                     .clip(RoundedCornerShape(6.dp))
             ) {
                 StationeryCoverArtwork(
@@ -1103,14 +1209,15 @@ private fun NotebookListItem(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = notebook.title,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = "${notebook.pages.size} pages • $dateText" +
-                        (if (folder != null) " • ${folder.name}" else "") +
-                        (if (notebook.tags.isNotEmpty()) " • #${notebook.tags.joinToString(" #")}" else ""),
+                    text = "$dateText · ${notebook.pages.size} pp." +
+                        (if (folder != null) " · ${folder.name}" else "") +
+                        (if (notebook.tags.isNotEmpty()) " · #${notebook.tags.joinToString(" #")}" else ""),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -1120,18 +1227,20 @@ private fun NotebookListItem(
             MinimalIconButton(
                 icon = if (notebook.isStarred) Icons.Rounded.Star else Icons.Rounded.StarOutline,
                 contentDescription = "Star",
-                tint = if (notebook.isStarred) Color(0xFFD97706) else null,
+                tint = if (notebook.isStarred) Color(0xFFF59E0B) else null,
                 onClick = onToggleStar
             )
             Box {
                 MinimalIconButton(
-                    icon = Icons.Rounded.MoreVert,
+                    icon = Icons.Rounded.MoreHoriz,
                     contentDescription = "Options",
                     onClick = { menuExpanded = true }
                 )
                 NotebookItemMenu(
                     expanded = menuExpanded,
+                    isStarred = notebook.isStarred,
                     onDismiss = { menuExpanded = false },
+                    onToggleStar = onToggleStar,
                     onRename = onRename,
                     onEditTags = onEditTags,
                     onMoveToFolder = onMoveToFolder,
@@ -1148,7 +1257,9 @@ private fun NotebookListItem(
 @Composable
 private fun NotebookItemMenu(
     expanded: Boolean,
+    isStarred: Boolean,
     onDismiss: () -> Unit,
+    onToggleStar: () -> Unit,
     onRename: () -> Unit,
     onEditTags: () -> Unit,
     onMoveToFolder: () -> Unit,
@@ -1158,6 +1269,17 @@ private fun NotebookItemMenu(
     onDelete: () -> Unit
 ) {
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        DropdownMenuItem(
+            text = { Text(if (isStarred) "Unstar" else "Star") },
+            leadingIcon = {
+                Icon(
+                    if (isStarred) Icons.Rounded.Star else Icons.Rounded.StarOutline,
+                    contentDescription = null,
+                    tint = if (isStarred) Color(0xFFF59E0B) else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            },
+            onClick = { onDismiss(); onToggleStar() }
+        )
         DropdownMenuItem(
             text = { Text("Rename") },
             leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null) },
@@ -1216,7 +1338,7 @@ private fun NewNotebookDialog(
     var title by remember { mutableStateOf("") }
     var selectedFolderId by remember { mutableStateOf(initialFolderId) }
     var selectedCoverHex by remember { mutableStateOf(CoverColorSwatches.first()) }
-    var selectedCoverStyle by remember { mutableStateOf(CoverStyle.ARCHIVAL) }
+    var selectedCoverStyle by remember { mutableStateOf(CoverStyle.GRADIENT) }
     var selectedTemplate by remember { mutableStateOf(defaultTemplate) }
     var selectedPaperColor by remember { mutableStateOf(defaultPaperColor) }
 
@@ -1237,8 +1359,8 @@ private fun NewNotebookDialog(
                 ) {
                     Box(
                         modifier = Modifier
-                            .width(74.dp)
-                            .height(98.dp)
+                            .width(72.dp)
+                            .height(96.dp)
                             .clip(RoundedCornerShape(8.dp))
                     ) {
                         StationeryCoverArtwork(
@@ -1306,7 +1428,6 @@ private fun NewNotebookDialog(
                                         .size(12.dp)
                                         .clip(CircleShape)
                                         .background(Color(pc.backgroundColorArgb))
-                                        .border(HairlineWidth, MaterialTheme.colorScheme.outline, CircleShape)
                                 )
                             }
                         )
@@ -1510,6 +1631,15 @@ private fun FolderPickerRow(
         if (isSelected) {
             Icon(Icons.Rounded.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
         }
+    }
+}
+
+private fun formatRelativeDate(timestamp: Long): String {
+    val diff = System.currentTimeMillis() - timestamp
+    return when {
+        diff < 86_400_000L -> "Today"
+        diff < 86_400_000L * 2 -> "Yesterday"
+        else -> SimpleDateFormat("MMM d", Locale.getDefault()).format(Date(timestamp))
     }
 }
 

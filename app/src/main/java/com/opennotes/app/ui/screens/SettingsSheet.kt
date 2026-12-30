@@ -83,7 +83,7 @@ fun SettingsSheet(
                 Column {
                     SettingsSwitchRow(
                         title = "Dark mode",
-                        subtitle = "Soft obsidian surface for low-light study",
+                        subtitle = "True neutral obsidian for low-light study",
                         checked = settings.darkMode,
                         onCheckedChange = { checked ->
                             onUpdateSettings { it.copy(darkMode = checked) }
@@ -278,7 +278,7 @@ fun SettingsSheet(
 
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "OpenNotes v2.0 • 100% Free & Offline",
+                text = "OpenNotes v3.0 • 100% Free & Offline",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
